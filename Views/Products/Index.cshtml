@@ -1,0 +1,207 @@
+@model List<PCZoneMVC.Models.Product>
+@{
+    ViewData["Title"] = "Danh Mục Linh Kiện Máy Tính (Module SP)";
+    var curCat = ViewBag.CurrentCategory as string ?? "ALL";
+    var searchKw = ViewBag.SearchKeyword as string ?? "";
+}
+
+<div class="space-y-6">
+    <!-- Top Filter & Search Bar -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+                <h2 class="text-2xl font-bold text-slate-900">Danh Mục Sản Phẩm Linh Kiện Máy Tính</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Chọn mua lẻ lập hóa đơn trực tiếp hoặc ghép nhanh vào cấu hình PC Builder</p>
+            </div>
+
+            <form method="get" asp-action="Index" class="flex items-center gap-2 w-full md:w-auto">
+                <input type="hidden" name="category" value="@(curCat == "ALL" ? "" : curCat)" />
+                <input type="text" name="search" value="@searchKw" placeholder="Tìm tên linh kiện, mã SP, socket..."
+                       class="w-full md:w-64 px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-cyan-600" />
+                <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+                    Tìm SP
+                </button>
+            </form>
+        </div>
+
+        <div class="flex items-center space-x-2 flex-wrap gap-y-2 pt-1 border-t border-slate-100">
+            <a asp-action="Index" asp-route-category="" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curCat == "ALL" ? "bg-cyan-600 text-white shadow-xs" : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200") transition">Tất cả (@Model.Count)</a>
+            <a asp-action="Index" asp-route-category="CPU" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curCat == "CPU" ? "bg-cyan-600 text-white shadow-xs" : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200") transition">CPU</a>
+            <a asp-action="Index" asp-route-category="MAINBOARD" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curCat == "MAINBOARD" ? "bg-cyan-600 text-white shadow-xs" : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200") transition">Mainboard</a>
+            <a asp-action="Index" asp-route-category="RAM" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curCat == "RAM" ? "bg-cyan-600 text-white shadow-xs" : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200") transition">RAM</a>
+            <a asp-action="Index" asp-route-category="VGA" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curCat == "VGA" ? "bg-cyan-600 text-white shadow-xs" : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200") transition">VGA</a>
+            <a asp-action="Index" asp-route-category="STORAGE" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curCat == "STORAGE" ? "bg-cyan-600 text-white shadow-xs" : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200") transition">SSD / Ổ cứng</a>
+            <a asp-action="Index" asp-route-category="PSU" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curCat == "PSU" ? "bg-cyan-600 text-white shadow-xs" : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200") transition">Nguồn</a>
+            <a asp-action="Index" asp-route-category="CASE" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curCat == "CASE" ? "bg-cyan-600 text-white shadow-xs" : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200") transition">Case</a>
+        </div>
+    </div>
+
+    <!-- Product Grid -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+        @foreach (var p in Model)
+        {
+            string details = "";
+            if (p.Category == "CPU") details = $"Socket {p.Specs.Socket} • {p.Specs.Cores}C/{p.Specs.Threads}T • TDP {p.Specs.TdpWatt}W";
+            if (p.Category == "MAINBOARD") details = $"Socket {p.Specs.Socket} • {p.Specs.RamType} • {p.Specs.FormFactor}";
+            if (p.Category == "RAM") details = $"{p.Specs.RamType} • {p.Specs.CapacityGb}GB • {p.Specs.SpeedMhz}MHz";
+            if (p.Category == "VGA") details = $"VRAM {p.Specs.VramGb}GB • Dài {p.Specs.LengthMm}mm • TDP {p.Specs.TdpWatt}W";
+            if (p.Category == "PSU") details = $"{p.Specs.Wattage}W • {p.Specs.Efficiency}";
+            if (p.Category == "CASE") details = $"Form: {(p.Specs.SupportedMotherboards != null && p.Specs.SupportedMotherboards.Any() ? string.Join("/", p.Specs.SupportedMotherboards) : p.Specs.FormFactor)} • GPU max: {p.Specs.MaxGpuLengthMm}mm";
+            if (p.Category == "STORAGE") details = $"{p.Specs.Capacity} • Tốc độ đọc: {p.Specs.ReadSpeed}";
+
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 hover:border-cyan-500 hover:shadow-md transition flex flex-col justify-between group">
+                <div class="space-y-3">
+                    <div class="w-full h-40 rounded-xl bg-slate-50 overflow-hidden relative border border-slate-100 flex items-center justify-center">
+                        <img src="@p.ImageUrl" alt="@p.Name" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                        <span class="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold bg-white/90 text-cyan-800 border border-cyan-200 shadow-xs">
+                            @p.Category
+                        </span>
+                        <span class="absolute top-2 right-2 px-2 py-0.5 rounded text-[10px] font-semibold bg-white/90 text-slate-700 border border-slate-200">
+                            Kho: @p.StockQuantity
+                        </span>
+                    </div>
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-900 group-hover:text-cyan-700 transition line-clamp-2">@p.Name</h4>
+                        <p class="text-xs text-slate-500 mt-1">@details</p>
+                    </div>
+                </div>
+                <div class="pt-3 mt-3 border-t border-slate-100 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs text-slate-400 font-mono">@p.Id</span>
+                        <span class="text-sm font-black text-amber-600">@p.Price.ToString("N0") ₫</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="openQuickBuy('@p.Id', '@Html.Raw(p.Name.Replace("'", "\\'"))', @p.Price)"
+                                class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-semibold transition text-center">
+                            Mua lẻ (Lập HĐ)
+                        </button>
+                        <a href="/Builder?addId=@p.Id" onclick="savePartForBuilder('@p.Id', '@p.Category')"
+                           class="px-2.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-semibold transition shadow-xs text-center">
+                            Ghép vào Build
+                        </a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Quick Single-Item Invoice Modal (Module HĐ) -->
+<div id="modal-quick-buy" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <h3 class="text-base font-bold text-slate-900">Lập Hóa Đơn Mua Lẻ Linh Kiện</h3>
+            <button onclick="closeQuickBuy()" class="text-slate-400 hover:text-slate-700 font-bold text-sm">✕</button>
+        </div>
+        <div class="space-y-3 text-xs">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span class="text-slate-500">Sản phẩm chọn mua:</span>
+                <p id="qb-prod-name" class="font-bold text-slate-900 text-sm mt-0.5"></p>
+                <p id="qb-prod-price" class="text-amber-600 font-bold mt-1"></p>
+            </div>
+            <div>
+                <label class="block font-semibold text-slate-700 mb-1">Số lượng mua *</label>
+                <input id="qb-qty" type="number" min="1" max="10" value="1" onchange="recalcQuickBuy()"
+                       class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 font-bold">
+            </div>
+            <div>
+                <label class="block font-semibold text-slate-700 mb-1">Họ tên khách hàng *</label>
+                <input id="qb-cust-name" type="text" placeholder="Nguyễn Văn A"
+                       class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900">
+            </div>
+            <div>
+                <label class="block font-semibold text-slate-700 mb-1">Số điện thoại *</label>
+                <input id="qb-cust-phone" type="text" placeholder="09xxxxxxxx"
+                       class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900">
+            </div>
+            <div>
+                <label class="block font-semibold text-slate-700 mb-1">Địa chỉ nhận hàng *</label>
+                <input id="qb-cust-addr" type="text" placeholder="Số nhà, đường, quận/huyện..."
+                       class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900">
+            </div>
+            <div class="flex justify-between items-center pt-2 border-t border-slate-200 text-sm font-bold">
+                <span>Tổng tiền hóa đơn:</span>
+                <span id="qb-total" class="text-amber-600">0 ₫</span>
+            </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+            <button onclick="closeQuickBuy()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200">Hủy</button>
+            <button onclick="submitQuickBuy()" class="px-5 py-2 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-700 text-white">Xác nhận lập Hóa đơn</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    let qbItem = { id: '', name: '', price: 0 };
+
+    function savePartForBuilder(id, category) {
+        try {
+            localStorage.setItem('pczone_add_part', JSON.stringify({ id: id, category: category }));
+        } catch (e) { }
+    }
+
+    function openQuickBuy(id, name, price) {
+        qbItem = { id, name, price: Number(price) };
+        document.getElementById('qb-prod-name').innerText = name;
+        document.getElementById('qb-prod-price').innerText = `Đơn giá: ${Number(price).toLocaleString()} ₫`;
+        document.getElementById('qb-qty').value = 1;
+        recalcQuickBuy();
+        document.getElementById('modal-quick-buy').classList.remove('hidden');
+    }
+
+    function closeQuickBuy() {
+        document.getElementById('modal-quick-buy').classList.add('hidden');
+    }
+
+    function recalcQuickBuy() {
+        const qty = Math.max(1, parseInt(document.getElementById('qb-qty').value) || 1);
+        document.getElementById('qb-total').innerText = (qbItem.price * qty).toLocaleString() + " ₫";
+    }
+
+    async function submitQuickBuy() {
+        const name = document.getElementById('qb-cust-name').value.trim();
+        const phone = document.getElementById('qb-cust-phone').value.trim();
+        const addr = document.getElementById('qb-cust-addr').value.trim();
+        const qty = Math.max(1, parseInt(document.getElementById('qb-qty').value) || 1);
+
+        if (!name || !phone || !addr) {
+            alert("Vui lòng điền đầy đủ Họ tên, SĐT và Địa chỉ!");
+            return;
+        }
+
+        const items = [];
+        for (let i = 1; i <= qty; i++) {
+            items.push({
+                productId: qbItem.id,
+                name: qty > 1 ? `${qbItem.name} (Chiếc ${i})` : qbItem.name,
+                price: qbItem.price
+            });
+        }
+
+        try {
+            const res = await fetch('/Builder/CreateOrder', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    customerName: name,
+                    phone: phone,
+                    address: addr,
+                    isCustomBuild: false,
+                    items: items,
+                    totalAmount: qbItem.price * qty
+                })
+            });
+            const data = await res.json();
+            if (data.success) {
+                closeQuickBuy();
+                window.location.href = `/Orders/Invoice/${data.order.orderId}`;
+            } else {
+                alert("Lỗi: " + (data.detail || "Không thể lập hóa đơn"));
+            }
+        } catch (err) {
+            alert("Lỗi kết nối: " + err);
+        }
+    }
+</script>
+}

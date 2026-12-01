@@ -1,0 +1,135 @@
+@model PCZoneMVC.Models.Order
+@{
+    ViewData["Title"] = $"Hóa Đơn #{(string.IsNullOrWhiteSpace(Model.InvoiceNumber) ? "HD-" + Model.OrderId.Replace("ORD-", "") : Model.InvoiceNumber)}";
+    string invNo = string.IsNullOrWhiteSpace(Model.InvoiceNumber) ? "HD-" + Model.OrderId.Replace("ORD-", "") : Model.InvoiceNumber;
+}
+
+<style>
+    @@media print {
+        header, footer, .no-print { display: none !important; }
+        body { background: #ffffff !important; }
+        main { padding: 0 !important; max-width: 100% !important; }
+        .invoice-paper { border: none !important; box-shadow: none !important; padding: 0 !important; }
+    }
+</style>
+
+<div class="max-w-4xl mx-auto space-y-4">
+    <!-- Top Action Bar (Hidden when printing) -->
+    <div class="no-print flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+        <div class="flex items-center gap-2 text-xs text-slate-600">
+            <a asp-action="Details" asp-route-id="@Model.OrderId" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold border border-slate-200 transition">
+                ← Về chi tiết đơn hàng
+            </a>
+            <a asp-action="Index" class="px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-600 font-semibold border border-slate-200 transition">
+                Danh sách hóa đơn
+            </a>
+        </div>
+        <button onclick="window.print()" class="px-5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold transition shadow-xs">
+            In Hóa Đơn / Xuất PDF
+        </button>
+    </div>
+
+    <!-- Printable Invoice Sheet -->
+    <div class="invoice-paper bg-white border border-slate-300 rounded-2xl p-8 shadow-sm space-y-6 text-slate-900">
+        <!-- Company & Invoice Header -->
+        <div class="flex flex-col sm:flex-row justify-between items-start border-b-2 border-slate-900 pb-5 gap-4">
+            <div class="space-y-1">
+                <h1 class="text-xl font-extrabold uppercase tracking-tight text-slate-900">PCZONE PRO TECHNOLOGY</h1>
+                <p class="text-xs text-slate-600">Hệ thống Phân phối Linh kiện Máy tính & Lắp ráp Cấu hình Tự động</p>
+                <p class="text-xs text-slate-600">Địa chỉ: Số 3 Cầu Giấy, Phường Láng Thượng, Quận Đống Đa, Hà Nội</p>
+                <p class="text-xs text-slate-600">Hotline Kỹ thuật & Bảo hành: 1900 8899</p>
+            </div>
+            <div class="sm:text-right space-y-1">
+                <h2 class="text-lg font-extrabold uppercase text-cyan-800">HÓA ĐƠN BÁN HÀNG & BẢO HÀNH</h2>
+                <p class="text-xs font-mono">Số chứng từ HĐ: <strong class="text-slate-900">@invNo</strong></p>
+                <p class="text-xs font-mono">Mã đơn tham chiếu: <strong class="text-slate-900">@Model.OrderId</strong></p>
+                <p class="text-xs text-slate-600">Ngày lập: <strong>@Model.CreatedAt</strong></p>
+            </div>
+        </div>
+
+        <!-- Customer & Order Status Info -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
+            <div class="space-y-1.5">
+                <div><span class="text-slate-500">Khách hàng / Đơn vị nhận:</span> <strong class="text-slate-900 ml-1">@Model.CustomerName</strong></div>
+                <div><span class="text-slate-500">Số điện thoại liên hệ:</span> <strong class="text-slate-900 font-mono ml-1">@Model.Phone</strong></div>
+                <div><span class="text-slate-500">Địa chỉ giao nhận:</span> <strong class="text-slate-900 ml-1">@Model.Address</strong></div>
+            </div>
+            <div class="space-y-1.5">
+                <div><span class="text-slate-500">Loại giao dịch:</span> <strong class="text-slate-900 ml-1">@(Model.IsCustomBuild ? "Lắp ráp PC trọn gói & Kiểm định KCS" : "Mua lẻ linh kiện chính hãng")</strong></div>
+                <div><span class="text-slate-500">Trạng thái xử lý:</span> <strong class="text-cyan-800 ml-1">@PCZoneMVC.Models.OrderStatus.GetLabel(Model.Status)</strong></div>
+                <div><span class="text-slate-500">Kỹ thuật viên phụ trách:</span> <strong class="text-slate-900 ml-1">@(Model.Technician ?? "Chưa phân công")</strong></div>
+            </div>
+        </div>
+
+        <!-- Invoice Line Items Table -->
+        <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">Chi tiết hàng hóa & Mã định danh bảo hành (Serial Number):</h3>
+            <div class="overflow-x-auto border border-slate-300 rounded-xl">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-100 text-slate-800 uppercase border-b border-slate-300 font-bold">
+                        <tr>
+                            <th class="px-3 py-2.5 text-center w-10">STT</th>
+                            <th class="px-3 py-2.5">Mã SP</th>
+                            <th class="px-3 py-2.5">Tên Linh Kiện / Sản Phẩm</th>
+                            <th class="px-3 py-2.5 text-center">Mã Serial Bảo Hành</th>
+                            <th class="px-3 py-2.5 text-center">Hạn BH</th>
+                            <th class="px-3 py-2.5 text-right">Thành Tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200">
+                        @for (int i = 0; i < Model.Items.Count; i++)
+                        {
+                            var it = Model.Items[i];
+                            <tr>
+                                <td class="px-3 py-2.5 text-center font-semibold">@(i + 1)</td>
+                                <td class="px-3 py-2.5 font-mono text-slate-600">@it.ProductId</td>
+                                <td class="px-3 py-2.5 font-semibold text-slate-900">@it.Name</td>
+                                <td class="px-3 py-2.5 text-center font-mono font-bold text-slate-800">
+                                    @(string.IsNullOrWhiteSpace(it.Serial) ? "Chờ xuất kho" : it.Serial)
+                                </td>
+                                <td class="px-3 py-2.5 text-center text-slate-600">36 Tháng</td>
+                                <td class="px-3 py-2.5 text-right font-bold font-mono text-slate-900">@it.Price.ToString("N0") ₫</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="bg-slate-50 border-t-2 border-slate-300">
+                        <tr>
+                            <td colspan="5" class="px-3 py-2 text-right text-slate-600 font-medium">Phí lắp ráp kỹ thuật, đi dây & kiểm thử Stress-Test KCS:</td>
+                            <td class="px-3 py-2 text-right font-semibold text-emerald-700">0 ₫ (Miễn phí)</td>
+                        </tr>
+                        <tr>
+                            <td colspan="5" class="px-3 py-3 text-right text-sm font-extrabold uppercase text-slate-900">Tổng Cộng Thanh Toán:</td>
+                            <td class="px-3 py-3 text-right text-base font-extrabold font-mono text-amber-700">@Model.TotalAmount.ToString("N0") ₫</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Model.TestNotes))
+        {
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 text-xs space-y-1">
+                <span class="font-bold uppercase text-slate-700">Chứng nhận kiểm định KCS (Stress-Test Notes):</span>
+                <p class="font-mono text-slate-800">@Model.TestNotes</p>
+            </div>
+        }
+
+        <!-- Signatures -->
+        <div class="grid grid-cols-2 gap-8 pt-6 text-center text-xs">
+            <div class="space-y-12">
+                <div>
+                    <p class="font-bold uppercase text-slate-800">Khách Hàng Nhận Máy</p>
+                    <p class="text-[11px] text-slate-500 italic">(Ký, ghi rõ họ tên & kiểm tra tem Serial)</p>
+                </div>
+                <p class="font-semibold text-slate-800">@Model.CustomerName</p>
+            </div>
+            <div class="space-y-12">
+                <div>
+                    <p class="font-bold uppercase text-slate-800">Đại Diện Kỹ Thuật & Lập Hóa Đơn</p>
+                    <p class="text-[11px] text-slate-500 italic">(Ký xác nhận KCS & kích hoạt bảo hành điện tử)</p>
+                </div>
+                <p class="font-semibold text-slate-800">@(Model.Technician ?? "Phòng Kỹ Thuật PCZone Pro")</p>
+            </div>
+        </div>
+    </div>
+</div>

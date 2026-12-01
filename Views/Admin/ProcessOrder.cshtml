@@ -1,0 +1,251 @@
+@model PCZoneMVC.Models.Order
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = $"Bàn Làm Việc Kỹ Thuật #{Model.OrderId}";
+    var availMap = ViewBag.AvailableSerialsMap as Dictionary<string, List<string>> ?? new();
+}
+
+<div class="bg-white border border-slate-200 rounded-2xl max-w-4xl mx-auto overflow-hidden shadow-xs space-y-6 p-6">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+        <div>
+            <div class="flex items-center gap-3">
+                <h3 class="text-xl font-bold text-slate-900">Bàn Làm Việc Kỹ Thuật #@Model.OrderId</h3>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                    @PCZoneMVC.Models.OrderStatus.GetLabel(Model.Status)
+                </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Thời gian tạo: @Model.CreatedAt | Kỹ thuật viên phụ trách: @(Model.Technician ?? "Chưa gán")</p>
+        </div>
+        <div class="flex items-center gap-2 self-start sm:self-auto">
+            <a asp-controller="Orders" asp-action="Invoice" asp-route-id="@Model.OrderId" target="_blank" class="px-3.5 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold transition shadow-xs">
+                Xuất Hóa Đơn (HĐ)
+            </a>
+            <a asp-action="Orders" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition border border-slate-200">
+                Về danh sách đơn
+            </a>
+        </div>
+    </div>
+
+    <!-- Customer Information -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
+        <div><span class="text-slate-500">Khách hàng:</span> <strong class="text-slate-900 block mt-0.5">@Model.CustomerName</strong></div>
+        <div><span class="text-slate-500">Số điện thoại:</span> <strong class="text-slate-900 block mt-0.5">@Model.Phone</strong></div>
+        <div><span class="text-slate-500">Địa chỉ giao:</span> <strong class="text-slate-900 block mt-0.5">@Model.Address</strong></div>
+    </div>
+
+    <!-- Technician Workspace: Serial Binding -->
+    <div class="space-y-3">
+        <div class="flex items-center justify-between">
+            <h4 class="font-bold text-slate-900 text-sm">
+                Định Danh Serial Linh Kiện Xuất Kho (Bắt buộc trước khi KCS Đạt Chuẩn)
+            </h4>
+            <span class="text-[11px] text-amber-700 italic">Mỗi linh kiện xuất kho cần gán 1 mã Serial thực tế của hãng</span>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-700 uppercase font-semibold">
+                    <tr>
+                        <th class="px-3.5 py-2.5">Linh Kiện</th>
+                        <th class="px-3.5 py-2.5">Đơn Giá</th>
+                        <th class="px-3.5 py-2.5">Mã Serial Number (Quét/Nhập/Chọn)</th>
+                        <th class="px-3.5 py-2.5 text-center">Trạng Thái Serial</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-700">
+                    @foreach (var item in Model.Items)
+                    {
+                        bool hasSerial = !string.IsNullOrWhiteSpace(item.Serial);
+                        var availableSerials = availMap.ContainsKey(item.ProductId) ? availMap[item.ProductId] : new List<string>();
+
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="px-3.5 py-3 font-medium text-slate-900">@item.Name</td>
+                            <td class="px-3.5 py-3 text-slate-900 font-semibold">@item.Price.ToString("N0") ₫</td>
+                            <td class="px-3.5 py-3">
+                                <div class="flex items-center space-x-2">
+                                    <input type="text" id="serial-input-@item.ProductId" value="@item.Serial" placeholder="Nhập/Quét Serial..." 
+                                           class="px-2.5 py-1 bg-white border border-slate-300 rounded text-xs font-mono text-indigo-700 uppercase tracking-wider w-44 focus:border-indigo-500 focus:outline-none">
+                                    
+                                    @if (availableSerials.Any())
+                                    {
+                                        <select onchange="applySerialSelect('@item.ProductId', this.value)" class="bg-white border border-slate-300 text-[11px] rounded px-1.5 py-1 text-slate-700">
+                                            <option value="">-- Kho có sẵn (@availableSerials.Count) --</option>
+                                            @foreach (var sn in availableSerials)
+                                            {
+                                                <option value="@sn">@sn</option>
+                                            }
+                                        </select>
+                                    }
+
+                                    <button onclick="saveSerialForItem('@item.ProductId')" class="px-2.5 py-1 bg-slate-800 hover:bg-amber-600 text-white rounded text-xs transition">
+                                        Lưu
+                                    </button>
+                                </div>
+                            </td>
+                            <td class="px-3.5 py-3 text-center">
+                                @if (hasSerial)
+                                {
+                                    <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[10px]">
+                                        Đã có Serial
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-semibold text-[10px]">
+                                        Chưa gán
+                                    </span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Technician Benchmarking & Stress Test Notes -->
+    <div class="space-y-2">
+        <label class="block text-xs font-bold text-slate-900 uppercase tracking-wider">
+            Biên bản kiểm thử kỹ thuật (Benchmark & Stress Test)
+        </label>
+        <textarea id="od-test-notes" rows="3" placeholder="Ghi nhận nhiệt độ FurMark GPU, Cinebench R23 CPU, kiểm tra khe RAM, tình trạng boot BIOS... (Tối thiểu 10 ký tự)" 
+                  class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs focus:outline-none focus:border-amber-500 font-mono">@Model.TestNotes</textarea>
+    </div>
+
+    <!-- State Machine Actions Bar -->
+    <div class="border-t border-slate-200 pt-4 space-y-2">
+        <p class="text-xs font-semibold text-slate-500 uppercase">Quy trình chuyển tiếp trạng thái (State Machine):</p>
+        <div class="flex flex-wrap items-center gap-2">
+            @if (Model.Status == "PENDING")
+            {
+                <button onclick="transitionOrder('CONFIRMED')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition shadow-xs">
+                    Xác Nhận Đơn Hàng
+                </button>
+                <button onclick="transitionOrder('CANCELLED')" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs transition">
+                    Hủy Đơn
+                </button>
+            }
+            else if (Model.Status == "CONFIRMED")
+            {
+                <button onclick="transitionOrder('ASSEMBLING_AND_TESTING')" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs transition shadow-xs">
+                    Tiếp Nhận Lắp Ráp & Stress-Test
+                </button>
+                <button onclick="transitionOrder('CANCELLED')" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs transition">
+                    Hủy Đơn
+                </button>
+            }
+            else if (Model.Status == "ASSEMBLING_AND_TESTING")
+            {
+                <button onclick="transitionOrder('QC_PASSED')" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs transition shadow-xs">
+                    Nghiệm Thu KCS Đạt Chuẩn (Yêu Cầu Serial & Ghi Chú Test)
+                </button>
+            }
+            else if (Model.Status == "QC_PASSED")
+            {
+                <button onclick="transitionOrder('PACKAGING')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition shadow-xs">
+                    Bắt Đầu Đóng Gói Niêm Phong
+                </button>
+            }
+            else if (Model.Status == "PACKAGING")
+            {
+                <button onclick="transitionOrder('SHIPPING')" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-semibold text-xs transition shadow-xs">
+                    Bàn Giao Vận Chuyển
+                </button>
+            }
+            else if (Model.Status == "SHIPPING")
+            {
+                <button onclick="transitionOrder('DELIVERED')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition shadow-xs">
+                    Giao Thành Công & Kích Hoạt Bảo Hành Serial
+                </button>
+                <button onclick="transitionOrder('RMA_PROCESSING')" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs transition shadow-xs">
+                    Đổi Trả / Hàng Lỗi
+                </button>
+            }
+            else if (Model.Status == "DELIVERED")
+            {
+                <span class="text-xs text-emerald-700 font-semibold flex items-center bg-emerald-50 px-3 py-2 rounded-lg border border-emerald-200">
+                    Đơn hàng đã giao thành công. Toàn bộ Serial đã được kích hoạt bảo hành điện tử chính hãng.
+                </span>
+                <button onclick="transitionOrder('RMA_PROCESSING')" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-semibold text-xs transition">
+                    Tiếp nhận RMA Bảo hành
+                </button>
+            }
+            else
+            {
+                <span class="text-xs text-slate-500 italic">Không có hành động khả dụng cho trạng thái này.</span>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const orderId = "@Model.OrderId";
+
+    function applySerialSelect(productId, sn) {
+        if (sn) {
+            document.getElementById(`serial-input-${productId}`).value = sn;
+        }
+    }
+
+    async function saveSerialForItem(productId) {
+        const input = document.getElementById(`serial-input-${productId}`);
+        const serialVal = input.value.trim();
+        if (!serialVal) {
+            alert("Vui lòng nhập mã serial!");
+            return;
+        }
+
+        try {
+            const res = await fetch('/Admin/AssignSerial', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    orderId: orderId,
+                    productId: productId,
+                    serialNumber: serialVal
+                })
+            });
+            const data = await res.json();
+            if (data.success) {
+                alert("Đã lưu mã serial linh kiện thành công!");
+                window.location.reload();
+            } else {
+                alert("Lỗi: " + (data.detail || "Không thể lưu serial"));
+            }
+        } catch (err) {
+            alert("Lỗi kết nối: " + err);
+        }
+    }
+
+    async function transitionOrder(targetStatus) {
+        const notes = document.getElementById('od-test-notes').value.trim();
+        const techName = "Kỹ thuật viên KCS (KCS ID: TK-01)";
+
+        try {
+            const res = await fetch('/Admin/UpdateOrderStatus', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    orderId: orderId,
+                    targetStatus: targetStatus,
+                    technician: techName,
+                    testNotes: notes
+                })
+            });
+
+            const data = await res.json();
+            if (!res.ok) {
+                alert("CẢNH BÁO QUY TẮC NGHIỆP VỤ (BUSINESS RULE):\n\n" + data.detail);
+                return;
+            }
+
+            alert(`Chuyển trạng thái thành công: [${data.statusLabel}]`);
+            window.location.reload();
+        } catch (err) {
+            alert("Lỗi kết nối máy chủ: " + err);
+        }
+    }
+</script>
+}

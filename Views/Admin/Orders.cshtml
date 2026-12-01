@@ -1,0 +1,96 @@
+@model List<PCZoneMVC.Models.Order>
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Quản Lý Đơn Hàng (Admin)";
+    var curFilter = ViewBag.CurrentFilter as string ?? "ALL";
+}
+
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h2 class="text-2xl font-bold text-slate-900">Quản Lý Đơn Hàng & Chu Trình Lắp Ráp</h2>
+            <p class="text-xs text-slate-500 mt-1">Điều phối luồng trạng thái State Pattern từ Tiếp nhận -> Lắp ráp & Stress test -> KCS -> Giao hàng</p>
+        </div>
+
+        <div class="flex items-center space-x-2 flex-wrap gap-y-2">
+            <a asp-action="Orders" asp-route-status="" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curFilter == "ALL" ? "bg-amber-600 text-white shadow" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50") transition">Tất cả</a>
+            <a asp-action="Orders" asp-route-status="PENDING" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curFilter == "PENDING" ? "bg-amber-600 text-white shadow" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50") transition">Chờ xác nhận</a>
+            <a asp-action="Orders" asp-route-status="CONFIRMED" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curFilter == "CONFIRMED" ? "bg-amber-600 text-white shadow" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50") transition">Đã xác nhận</a>
+            <a asp-action="Orders" asp-route-status="ASSEMBLING_AND_TESTING" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curFilter == "ASSEMBLING_AND_TESTING" ? "bg-amber-600 text-white shadow" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50") transition">Đang lắp & Test</a>
+            <a asp-action="Orders" asp-route-status="QC_PASSED" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curFilter == "QC_PASSED" ? "bg-amber-600 text-white shadow" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50") transition">KCS Đạt</a>
+            <a asp-action="Orders" asp-route-status="DELIVERED" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curFilter == "DELIVERED" ? "bg-amber-600 text-white shadow" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50") transition">Đã giao (Có BH)</a>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-600 border-b border-slate-200 font-semibold">
+                    <tr>
+                        <th class="px-5 py-3.5">Mã Đơn</th>
+                        <th class="px-5 py-3.5">Khách Hàng</th>
+                        <th class="px-5 py-3.5">Thời Gian</th>
+                        <th class="px-5 py-3.5">Loại Đơn</th>
+                        <th class="px-5 py-3.5">Trạng Thái (State)</th>
+                        <th class="px-5 py-3.5">Kỹ Thuật Phụ Trách</th>
+                        <th class="px-5 py-3.5 text-right">Tổng Tiền</th>
+                        <th class="px-5 py-3.5 text-center">Thao Tác</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-700">
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center py-10 text-slate-400 italic">
+                                Không có đơn hàng nào trong phân loại này.
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var o in Model)
+                    {
+                        string statusClass = "bg-slate-100 text-slate-700 border border-slate-200";
+                        if (o.Status == "PENDING") statusClass = "bg-amber-50 text-amber-700 border border-amber-200";
+                        if (o.Status == "CONFIRMED") statusClass = "bg-blue-50 text-blue-700 border border-blue-200";
+                        if (o.Status == "ASSEMBLING_AND_TESTING") statusClass = "bg-purple-50 text-purple-700 border border-purple-200";
+                        if (o.Status == "QC_PASSED") statusClass = "bg-teal-50 text-teal-700 border border-teal-200";
+                        if (o.Status == "PACKAGING") statusClass = "bg-indigo-50 text-indigo-700 border border-indigo-200";
+                        if (o.Status == "SHIPPING") statusClass = "bg-cyan-50 text-cyan-700 border border-cyan-200";
+                        if (o.Status == "DELIVERED") statusClass = "bg-emerald-50 text-emerald-700 border border-emerald-200";
+                        if (o.Status == "RMA_PROCESSING") statusClass = "bg-rose-50 text-rose-700 border border-rose-200";
+
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="px-5 py-4 font-mono font-bold text-amber-700">@o.OrderId</td>
+                            <td class="px-5 py-4">
+                                <span class="font-semibold text-slate-900 block">@o.CustomerName</span>
+                                <span class="text-xs text-slate-500">@o.Phone</span>
+                            </td>
+                            <td class="px-5 py-4 text-xs text-slate-500">@o.CreatedAt</td>
+                            <td class="px-5 py-4">
+                                <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-indigo-700 border border-slate-200">
+                                    @(o.IsCustomBuild ? "Build PC Trọn Gói" : "Mua Lẻ")
+                                </span>
+                            </td>
+                            <td class="px-5 py-4">
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold @statusClass">
+                                    @PCZoneMVC.Models.OrderStatus.GetLabel(o.Status)
+                                </span>
+                            </td>
+                            <td class="px-5 py-4 text-xs text-slate-600">@(o.Technician ?? "Chưa nhận việc")</td>
+                            <td class="px-5 py-4 text-right font-bold text-slate-900">@o.TotalAmount.ToString("N0") ₫</td>
+                            <td class="px-5 py-4 text-center">
+                                <div class="flex items-center justify-center gap-1.5">
+                                    <a asp-action="ProcessOrder" asp-route-id="@o.OrderId" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition shadow-xs">
+                                        Xử Lý / KCS
+                                    </a>
+                                    <a asp-controller="Orders" asp-action="Invoice" asp-route-id="@o.OrderId" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold transition">
+                                        In HĐ
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

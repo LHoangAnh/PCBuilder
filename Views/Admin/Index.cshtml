@@ -1,0 +1,112 @@
+@model List<PCZoneMVC.Models.Order>
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Admin Dashboard";
+}
+
+<div class="space-y-6">
+    <!-- Top Stats Cards Grid -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="p-5 rounded-2xl border border-slate-200 bg-white space-y-2 shadow-xs">
+            <div class="flex items-center justify-between text-slate-500">
+                <span class="text-xs font-bold uppercase tracking-wider">Tổng Đơn Hàng</span>
+            </div>
+            <div class="text-2xl font-bold text-slate-900">@ViewBag.TotalOrders</div>
+            <p class="text-[11px] text-slate-500">Đơn mua lẻ & Build PC trọn gói</p>
+        </div>
+
+        <div class="p-5 rounded-2xl border border-slate-200 bg-white space-y-2 shadow-xs">
+            <div class="flex items-center justify-between text-purple-700">
+                <span class="text-xs font-bold uppercase tracking-wider">Đang Lắp Ráp & Test</span>
+            </div>
+            <div class="text-2xl font-bold text-purple-700">@ViewBag.AssemblingOrders</div>
+            <p class="text-[11px] text-slate-500">Kỹ thuật viên đang test KCS</p>
+        </div>
+
+        <div class="p-5 rounded-2xl border border-slate-200 bg-white space-y-2 shadow-xs">
+            <div class="flex items-center justify-between text-slate-500">
+                <span class="text-xs font-bold uppercase tracking-wider">Linh Kiện Trong Kho</span>
+            </div>
+            <div class="text-2xl font-bold text-emerald-700">@ViewBag.TotalStock <span class="text-xs font-medium text-slate-500">chiếc</span></div>
+            <p class="text-[11px] text-slate-500">Thuộc @ViewBag.TotalProducts danh mục phần cứng</p>
+        </div>
+
+        <div class="p-5 rounded-2xl border border-slate-200 bg-white space-y-2 shadow-xs">
+            <div class="flex items-center justify-between text-slate-500">
+                <span class="text-xs font-bold uppercase tracking-wider">Serial Sẵn Sàng Xuất</span>
+            </div>
+            <div class="text-2xl font-bold text-amber-700">@ViewBag.AvailableSerialsCount</div>
+            <p class="text-[11px] text-slate-500">Đã kiểm định tem hãng sẵn sàng gán</p>
+        </div>
+    </div>
+
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-xl border border-slate-200 bg-white shadow-xs">
+        <div class="flex items-center space-x-2">
+            <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">Truy cập nhanh:</span>
+            <a asp-action="Orders" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-semibold transition">
+                Danh Sách Đơn Hàng
+            </a>
+            <a asp-action="Inventory" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-semibold transition">
+                Kho Hàng & Nhập Kho
+            </a>
+        </div>
+        <span class="text-xs text-slate-500 font-mono">Phiên làm việc: Administrator / KCS Master</span>
+    </div>
+
+    <div class="rounded-2xl border border-slate-200 overflow-hidden shadow-xs bg-white">
+        <div class="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+            <h3 class="font-bold text-slate-900 text-sm">
+                Danh Sách Đơn Cần Xử Lý Kỹ Thuật & Nghiệm Thu
+            </h3>
+            <a asp-action="Orders" class="text-xs text-amber-700 hover:underline font-semibold">Xem toàn bộ đơn ➔</a>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-600 border-b border-slate-200 font-semibold">
+                    <tr>
+                        <th class="px-5 py-3.5">Mã Đơn</th>
+                        <th class="px-5 py-3.5">Khách Hàng</th>
+                        <th class="px-5 py-3.5">Thời Gian</th>
+                        <th class="px-5 py-3.5">Trạng Thái (State)</th>
+                        <th class="px-5 py-3.5">Kỹ Thuật Phụ Trách</th>
+                        <th class="px-5 py-3.5 text-right">Tổng Tiền</th>
+                        <th class="px-5 py-3.5 text-center">Bàn Kỹ Thuật</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-700">
+                    @foreach (var o in Model)
+                    {
+                        string statusClass = "bg-slate-100 text-slate-700 border border-slate-200";
+                        if (o.Status == "PENDING") statusClass = "bg-amber-50 text-amber-700 border border-amber-200";
+                        if (o.Status == "CONFIRMED") statusClass = "bg-blue-50 text-blue-700 border border-blue-200";
+                        if (o.Status == "ASSEMBLING_AND_TESTING") statusClass = "bg-purple-50 text-purple-700 border border-purple-200";
+                        if (o.Status == "QC_PASSED") statusClass = "bg-teal-50 text-teal-700 border border-teal-200";
+                        if (o.Status == "DELIVERED") statusClass = "bg-emerald-50 text-emerald-700 border border-emerald-200";
+
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="px-5 py-4 font-mono font-bold text-slate-900">@o.OrderId</td>
+                            <td class="px-5 py-4">
+                                <span class="font-semibold text-slate-900 block">@o.CustomerName</span>
+                                <span class="text-xs text-slate-500">@o.Phone</span>
+                            </td>
+                            <td class="px-5 py-4 text-xs text-slate-500">@o.CreatedAt</td>
+                            <td class="px-5 py-4">
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold @statusClass">
+                                    @PCZoneMVC.Models.OrderStatus.GetLabel(o.Status)
+                                </span>
+                            </td>
+                            <td class="px-5 py-4 text-xs text-slate-600">@(o.Technician ?? "Chưa nhận việc")</td>
+                            <td class="px-5 py-4 text-right font-bold text-slate-900">@o.TotalAmount.ToString("N0") ₫</td>
+                            <td class="px-5 py-4 text-center">
+                                <a asp-action="ProcessOrder" asp-route-id="@o.OrderId" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition shadow-xs">
+                                    Xử Lý
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

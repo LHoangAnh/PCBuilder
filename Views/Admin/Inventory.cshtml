@@ -1,0 +1,498 @@
+@model List<PCZoneMVC.Models.Product>
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Quản Lý Sản Phẩm (Module SP) & Kho Serial";
+    var curCat = ViewBag.CurrentCategory as string ?? "ALL";
+    var searchKw = ViewBag.SearchKeyword as string ?? "";
+    var serials = ViewBag.AllSerials as List<PCZoneMVC.Models.SerialItem> ?? new();
+    var productsJson = System.Text.Json.JsonSerializer.Serialize(Model, new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase });
+}
+
+<div class="space-y-6">
+    <!-- Top Bar: Module SP CRUD + Restock -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-xs">
+        <div>
+            <h2 class="text-2xl font-bold text-slate-900">Quản Lý Danh Mục Sản Phẩm (SP) & Tồn Kho</h2>
+            <p class="text-xs text-slate-500 mt-1">Thêm mới, chỉnh sửa thông số kỹ thuật linh kiện, kiểm soát ràng buộc Unique/Check và nhập Serial tồn kho (đồng bộ SQL Server).</p>
+        </div>
+
+        <div class="flex items-center gap-2.5 flex-wrap">
+            <button onclick="openProductModal(null)" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition shadow-xs">
+                + Thêm Sản Phẩm Mới (SP)
+            </button>
+            <button onclick="openRestockModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-xs">
+                + Tạo Phiếu Nhập Kho Serial
+            </button>
+        </div>
+    </div>
+
+    <!-- Category Filters & Search -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex items-center space-x-2 flex-wrap gap-y-2">
+            <a asp-action="Inventory" asp-route-category="" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curCat == "ALL" ? "bg-amber-600 text-white shadow-xs" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50") transition">Tất cả (@Model.Count)</a>
+            <a asp-action="Inventory" asp-route-category="CPU" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curCat == "CPU" ? "bg-amber-600 text-white shadow-xs" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50") transition">CPU</a>
+            <a asp-action="Inventory" asp-route-category="MAINBOARD" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curCat == "MAINBOARD" ? "bg-amber-600 text-white shadow-xs" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50") transition">Mainboard</a>
+            <a asp-action="Inventory" asp-route-category="RAM" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curCat == "RAM" ? "bg-amber-600 text-white shadow-xs" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50") transition">RAM</a>
+            <a asp-action="Inventory" asp-route-category="VGA" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curCat == "VGA" ? "bg-amber-600 text-white shadow-xs" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50") transition">VGA</a>
+            <a asp-action="Inventory" asp-route-category="STORAGE" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curCat == "STORAGE" ? "bg-amber-600 text-white shadow-xs" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50") transition">SSD</a>
+            <a asp-action="Inventory" asp-route-category="PSU" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curCat == "PSU" ? "bg-amber-600 text-white shadow-xs" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50") transition">Nguồn</a>
+            <a asp-action="Inventory" asp-route-category="CASE" class="px-3 py-1.5 rounded-lg text-xs font-semibold @(curCat == "CASE" ? "bg-amber-600 text-white shadow-xs" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50") transition">Case</a>
+        </div>
+
+        <form method="get" asp-action="Inventory" class="flex items-center gap-2">
+            <input type="hidden" name="category" value="@(curCat == "ALL" ? "" : curCat)" />
+            <input type="text" name="search" value="@searchKw" placeholder="Tìm mã SP hoặc tên linh kiện..."
+                   class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:border-amber-600 w-56" />
+            <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">Lọc</button>
+        </form>
+    </div>
+
+    <!-- Inventory & Product Table -->
+    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-600 border-b border-slate-200 font-semibold">
+                    <tr>
+                        <th class="px-4 py-3.5">Ảnh</th>
+                        <th class="px-4 py-3.5">Thông Tin Sản Phẩm</th>
+                        <th class="px-4 py-3.5">Loại</th>
+                        <th class="px-4 py-3.5 text-right">Đơn Giá</th>
+                        <th class="px-4 py-3.5 text-center">Tồn Kho</th>
+                        <th class="px-4 py-3.5 text-center">Serial Sẵn</th>
+                        <th class="px-4 py-3.5 text-center">Trạng Thái</th>
+                        <th class="px-4 py-3.5 text-center">Quản Trị SP & Kho</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-700">
+                    @foreach (var p in Model)
+                    {
+                        var availSerials = serials.Count(s => s.ProductId.Equals(p.Id, StringComparison.OrdinalIgnoreCase) && s.Status == "AVAILABLE");
+                        bool isLowStock = p.StockQuantity < 5;
+
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="px-4 py-3">
+                                <div class="w-12 h-12 rounded-lg bg-slate-50 border border-slate-200 overflow-hidden flex items-center justify-center p-1">
+                                    <img src="@p.ImageUrl" alt="@p.Name" class="w-full h-full object-contain">
+                                </div>
+                            </td>
+                            <td class="px-4 py-3">
+                                <span class="font-bold text-slate-900 block">@p.Name</span>
+                                <span class="text-xs text-slate-500 font-mono">Mã SP: @p.Id</span>
+                            </td>
+                            <td class="px-4 py-3">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                                    @p.Category
+                                </span>
+                            </td>
+                            <td class="px-4 py-3 text-right font-bold text-slate-900">@p.Price.ToString("N0") ₫</td>
+                            <td class="px-4 py-3 text-center">
+                                <span class="text-base font-black @(isLowStock ? "text-rose-600" : "text-emerald-600")">
+                                    @p.StockQuantity
+                                </span>
+                            </td>
+                            <td class="px-4 py-3 text-center font-mono text-indigo-700 font-bold">
+                                @availSerials
+                            </td>
+                            <td class="px-4 py-3 text-center">
+                                @if (p.StockQuantity == 0)
+                                {
+                                    <span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">Hết Hàng</span>
+                                }
+                                else if (isLowStock)
+                                {
+                                    <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold">Sắp Hết (&lt; 5)</span>
+                                }
+                                else
+                                {
+                                    <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">Sẵn Hàng</span>
+                                }
+                            </td>
+                            <td class="px-4 py-3 text-center">
+                                <div class="flex items-center justify-center gap-1.5">
+                                    <button onclick="openProductModal('@p.Id')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-200 text-xs font-semibold transition">
+                                        Sửa
+                                    </button>
+                                    <button onclick="quickRestockItem('@p.Id')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 text-xs font-semibold transition">
+                                        Nhập kho
+                                    </button>
+                                    <button onclick="deleteProductItem('@p.Id', '@Html.Raw(p.Name.Replace("'", "\\'"))')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-xs font-semibold transition">
+                                        Xóa
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 1: Add / Edit Product (Module SP CRUD) -->
+<div id="modal-product" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs hidden flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <h3 id="modal-prod-title" class="text-lg font-bold text-slate-900">Thêm Sản Phẩm Linh Kiện Mới (Module SP)</h3>
+            <button onclick="closeProductModal()" class="text-slate-400 hover:text-slate-700 px-2 py-1 font-bold text-sm">✕</button>
+        </div>
+
+        <input type="hidden" id="sp-is-edit" value="false" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+            <div>
+                <label class="block font-semibold text-slate-700 mb-1">Mã sản phẩm (Primary Key) *</label>
+                <input id="sp-id" type="text" placeholder="VD: cpu-amd-9700x" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-mono">
+            </div>
+            <div>
+                <label class="block font-semibold text-slate-700 mb-1">Danh mục phần cứng *</label>
+                <select id="sp-category" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-semibold">
+                    <option value="CPU">CPU - Bộ vi xử lý</option>
+                    <option value="MAINBOARD">MAINBOARD - Bo mạch chủ</option>
+                    <option value="RAM">RAM - Bộ nhớ trong</option>
+                    <option value="VGA">VGA - Card đồ họa</option>
+                    <option value="STORAGE">STORAGE - Ổ cứng SSD/HDD</option>
+                    <option value="PSU">PSU - Nguồn máy tính</option>
+                    <option value="CASE">CASE - Vỏ thùng máy</option>
+                </select>
+            </div>
+            <div class="sm:col-span-2">
+                <label class="block font-semibold text-slate-700 mb-1">Tên đầy đủ sản phẩm (Unique Key) *</label>
+                <input id="sp-name" type="text" placeholder="VD: AMD Ryzen 7 9700X (3.8GHz Boost 5.5GHz, 8C/16T, AM5)" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 font-semibold">
+            </div>
+            <div>
+                <label class="block font-semibold text-slate-700 mb-1">Đơn giá bán (VNĐ > 0) *</label>
+                <input id="sp-price" type="number" min="1000" step="10000" value="4500000" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 font-bold">
+            </div>
+            <div>
+                <label class="block font-semibold text-slate-700 mb-1">Số lượng tồn kho (>= 0) *</label>
+                <input id="sp-stock" type="number" min="0" value="10" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 font-bold">
+            </div>
+            <div class="sm:col-span-2">
+                <label class="block font-semibold text-slate-700 mb-1">Đường dẫn hình ảnh (Image URL)</label>
+                <input id="sp-image" type="text" placeholder="https://images.unsplash.com/..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900">
+            </div>
+        </div>
+
+        <div class="border-t border-slate-200 pt-3">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2.5">Thông số kỹ thuật đối soát tương thích (HardwareSpecs):</p>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                <div>
+                    <label class="block text-slate-600 mb-1">Socket (CPU / Main)</label>
+                    <input id="sp-socket" type="text" placeholder="LGA1700 / AM5 / AM4" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">Chuẩn RAM</label>
+                    <select id="sp-ramtype" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg">
+                        <option value="">-- Không áp dụng --</option>
+                        <option value="DDR4">DDR4</option>
+                        <option value="DDR5">DDR5</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">Số khe RAM (Mainboard)</label>
+                    <input id="sp-ramslots" type="number" min="0" max="8" value="0" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">Form Factor (Main/Case)</label>
+                    <input id="sp-formfactor" type="text" placeholder="ATX / Micro-ATX" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">Điện năng TDP (W)</label>
+                    <input id="sp-tdp" type="number" min="0" value="65" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">Công suất Nguồn PSU (W)</label>
+                    <input id="sp-wattage" type="number" min="0" value="0" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">Chiều dài VGA (mm)</label>
+                    <input id="sp-length" type="number" min="0" value="0" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">Khoang GPU tối đa Case (mm)</label>
+                    <input id="sp-maxgpu" type="number" min="0" value="0" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">Main hỗ trợ (Case, phẩy)</label>
+                    <input id="sp-supmb" type="text" placeholder="ATX,Micro-ATX,Mini-ITX" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">Số Nhân / Luồng CPU</label>
+                    <div class="flex gap-1.5">
+                        <input id="sp-cores" type="number" min="0" placeholder="Nhân" class="w-1/2 px-2 py-1.5 bg-slate-50 border border-slate-300 rounded-lg">
+                        <input id="sp-threads" type="number" min="0" placeholder="Luồng" class="w-1/2 px-2 py-1.5 bg-slate-50 border border-slate-300 rounded-lg">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">RAM / VRAM (GB) & Bus</label>
+                    <div class="flex gap-1.5">
+                        <input id="sp-capgb" type="number" min="0" placeholder="GB" class="w-1/2 px-2 py-1.5 bg-slate-50 border border-slate-300 rounded-lg">
+                        <input id="sp-speed" type="number" min="0" placeholder="MHz" class="w-1/2 px-2 py-1.5 bg-slate-50 border border-slate-300 rounded-lg">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">Dung lượng & Đọc (SSD)</label>
+                    <div class="flex gap-1.5">
+                        <input id="sp-capstr" type="text" placeholder="1TB" class="w-1/2 px-2 py-1.5 bg-slate-50 border border-slate-300 rounded-lg">
+                        <input id="sp-read" type="text" placeholder="7000MB/s" class="w-1/2 px-2 py-1.5 bg-slate-50 border border-slate-300 rounded-lg">
+                    </div>
+                </div>
+            </div>
+            <div class="mt-2.5 flex items-center gap-2 text-xs">
+                <input id="sp-igpu" type="checkbox" class="rounded border-slate-300">
+                <label for="sp-igpu" class="text-slate-700">CPU có tích hợp nhân đồ họa xuất hình (Integrated GPU)</label>
+            </div>
+        </div>
+
+        <div class="flex justify-end gap-2.5 pt-3 border-t border-slate-200">
+            <button onclick="closeProductModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200">Hủy</button>
+            <button onclick="submitSaveProduct()" class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 shadow-xs">
+                Lưu Sản Phẩm (Đồng bộ CSDL)
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 2: Restock Serial -->
+<div id="modal-restock" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs hidden flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-xl p-6 space-y-5 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="text-lg font-bold text-slate-900">Phiếu Nhập Hàng Mới Vào Kho</h3>
+            <button onclick="closeRestockModal()" class="text-slate-400 hover:text-slate-600 px-2 py-1 font-bold text-sm">✕</button>
+        </div>
+
+        <div class="space-y-4 text-xs">
+            <div>
+                <label class="block font-semibold text-slate-700 mb-1">Linh kiện cần nhập *</label>
+                <select id="restock-product-id" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs focus:border-emerald-500 focus:outline-none">
+                    @foreach (var p in Model)
+                    {
+                        <option value="@p.Id">[@p.Category] @p.Name (Hiện có: @p.StockQuantity)</option>
+                    }
+                </select>
+            </div>
+
+            <div>
+                <label class="block font-semibold text-slate-700 mb-1">Số lượng nhập kho (chiếc) *</label>
+                <input id="restock-quantity" type="number" min="1" max="100" value="5" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs focus:border-emerald-500 focus:outline-none font-bold">
+            </div>
+
+            <div>
+                <div class="flex justify-between items-center mb-1">
+                    <label class="font-semibold text-slate-700">Danh sách mã Serial xuất xưởng (Mỗi mã 1 dòng hoặc cách nhau dấu phẩy):</label>
+                    <button type="button" onclick="autoGenerateSerials()" class="text-indigo-600 hover:underline text-[11px] font-medium">
+                        Tự động sinh serial
+                    </button>
+                </div>
+                <textarea id="restock-serials" rows="4" placeholder="VD:&#10;9JB5728V30193&#10;9JB5728V30194&#10;9JB5728V30195" 
+                          class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-mono text-xs focus:border-emerald-500 focus:outline-none uppercase"></textarea>
+                <p class="text-[11px] text-slate-500 mt-1 italic">* Các Serial này sẽ được lưu vào kho AVAILABLE để Kỹ thuật viên gán khi lắp ráp dàn máy.</p>
+            </div>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-2 border-t border-slate-100">
+            <button onclick="closeRestockModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Hủy</button>
+            <button onclick="submitRestock()" class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition shadow-xs">
+                Xác nhận nhập kho
+            </button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const ALL_PRODUCTS = @Html.Raw(productsJson);
+
+    function openProductModal(productId) {
+        const isEdit = !!productId;
+        document.getElementById('sp-is-edit').value = isEdit ? "true" : "false";
+        const idInput = document.getElementById('sp-id');
+
+        if (!isEdit) {
+            document.getElementById('modal-prod-title').innerText = "Thêm Sản Phẩm Linh Kiện Mới (Module SP)";
+            idInput.readOnly = false;
+            idInput.value = "";
+            document.getElementById('sp-category').value = "CPU";
+            document.getElementById('sp-name').value = "";
+            document.getElementById('sp-price').value = 4500000;
+            document.getElementById('sp-stock').value = 10;
+            document.getElementById('sp-image').value = "";
+            document.getElementById('sp-socket').value = "";
+            document.getElementById('sp-ramtype').value = "";
+            document.getElementById('sp-ramslots').value = 0;
+            document.getElementById('sp-formfactor').value = "";
+            document.getElementById('sp-tdp').value = 65;
+            document.getElementById('sp-wattage').value = 0;
+            document.getElementById('sp-length').value = 0;
+            document.getElementById('sp-maxgpu').value = 0;
+            document.getElementById('sp-supmb').value = "";
+            document.getElementById('sp-cores').value = 0;
+            document.getElementById('sp-threads').value = 0;
+            document.getElementById('sp-capgb').value = 0;
+            document.getElementById('sp-speed').value = 0;
+            document.getElementById('sp-capstr').value = "";
+            document.getElementById('sp-read').value = "";
+            document.getElementById('sp-igpu').checked = false;
+        } else {
+            const p = ALL_PRODUCTS.find(x => x.id.toLowerCase() === productId.toLowerCase());
+            if (!p) return;
+            const s = p.specs || {};
+            document.getElementById('modal-prod-title').innerText = `Cập Nhật Sản Phẩm: ${p.id}`;
+            idInput.readOnly = true;
+            idInput.value = p.id;
+            document.getElementById('sp-category').value = p.category;
+            document.getElementById('sp-name').value = p.name;
+            document.getElementById('sp-price').value = p.price;
+            document.getElementById('sp-stock').value = p.stockQuantity;
+            document.getElementById('sp-image').value = p.imageUrl || "";
+            document.getElementById('sp-socket').value = s.socket || "";
+            document.getElementById('sp-ramtype').value = s.ramType || "";
+            document.getElementById('sp-ramslots').value = s.ramSlots || 0;
+            document.getElementById('sp-formfactor').value = s.formFactor || "";
+            document.getElementById('sp-tdp').value = s.tdpWatt || 0;
+            document.getElementById('sp-wattage').value = s.wattage || 0;
+            document.getElementById('sp-length').value = s.lengthMm || 0;
+            document.getElementById('sp-maxgpu').value = s.maxGpuLengthMm || 0;
+            document.getElementById('sp-supmb').value = (s.supportedMotherboards || []).join(',');
+            document.getElementById('sp-cores').value = s.cores || 0;
+            document.getElementById('sp-threads').value = s.threads || 0;
+            document.getElementById('sp-capgb').value = s.capacityGb || s.vramGb || 0;
+            document.getElementById('sp-speed').value = s.speedMhz || 0;
+            document.getElementById('sp-capstr').value = s.capacity || "";
+            document.getElementById('sp-read').value = s.readSpeed || "";
+            document.getElementById('sp-igpu').checked = !!s.hasIntegratedGpu;
+        }
+
+        document.getElementById('modal-product').classList.remove('hidden');
+    }
+
+    function closeProductModal() {
+        document.getElementById('modal-product').classList.add('hidden');
+    }
+
+    async function submitSaveProduct() {
+        const cat = document.getElementById('sp-category').value;
+        const capOrVram = parseInt(document.getElementById('sp-capgb').value) || 0;
+        const payload = {
+            isEdit: document.getElementById('sp-is-edit').value === "true",
+            id: document.getElementById('sp-id').value.trim(),
+            category: cat,
+            name: document.getElementById('sp-name').value.trim(),
+            price: parseFloat(document.getElementById('sp-price').value) || 0,
+            stockQuantity: parseInt(document.getElementById('sp-stock').value) || 0,
+            imageUrl: document.getElementById('sp-image').value.trim(),
+            socket: document.getElementById('sp-socket').value.trim(),
+            ramType: document.getElementById('sp-ramtype').value,
+            ramSlots: parseInt(document.getElementById('sp-ramslots').value) || 0,
+            formFactor: document.getElementById('sp-formfactor').value.trim(),
+            tdpWatt: parseInt(document.getElementById('sp-tdp').value) || 0,
+            wattage: parseInt(document.getElementById('sp-wattage').value) || 0,
+            lengthMm: parseInt(document.getElementById('sp-length').value) || 0,
+            maxGpuLengthMm: parseInt(document.getElementById('sp-maxgpu').value) || 0,
+            supportedMotherboardsText: document.getElementById('sp-supmb').value.trim(),
+            cores: parseInt(document.getElementById('sp-cores').value) || 0,
+            threads: parseInt(document.getElementById('sp-threads').value) || 0,
+            capacityGb: cat === "RAM" ? capOrVram : 0,
+            vramGb: cat === "VGA" ? capOrVram : 0,
+            speedMhz: parseInt(document.getElementById('sp-speed').value) || 0,
+            capacity: document.getElementById('sp-capstr').value.trim(),
+            readSpeed: document.getElementById('sp-read').value.trim(),
+            hasIntegratedGpu: document.getElementById('sp-igpu').checked
+        };
+
+        try {
+            const res = await fetch('/Admin/SaveProduct', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                alert("Lỗi ràng buộc dữ liệu:\n" + (data.detail || "Không thể lưu sản phẩm"));
+                return;
+            }
+            alert(data.message);
+            closeProductModal();
+            window.location.reload();
+        } catch (err) {
+            alert("Lỗi kết nối: " + err);
+        }
+    }
+
+    async function deleteProductItem(id, name) {
+        if (!confirm(`Xác nhận xóa sản phẩm [${name}] (Mã: ${id}) khỏi danh mục?`)) return;
+        try {
+            const res = await fetch(`/Admin/DeleteProduct?id=${encodeURIComponent(id)}`, { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                alert("Không thể xóa:\n" + (data.detail || "Lỗi khóa ngoại"));
+                return;
+            }
+            alert(data.message);
+            window.location.reload();
+        } catch (err) {
+            alert("Lỗi kết nối: " + err);
+        }
+    }
+
+    function openRestockModal() {
+        document.getElementById('modal-restock').classList.remove('hidden');
+    }
+
+    function closeRestockModal() {
+        document.getElementById('modal-restock').classList.add('hidden');
+    }
+
+    function quickRestockItem(productId) {
+        document.getElementById('restock-product-id').value = productId;
+        openRestockModal();
+    }
+
+    async function autoGenerateSerials() {
+        const prodId = document.getElementById('restock-product-id').value;
+        const qty = parseInt(document.getElementById('restock-quantity').value) || 1;
+        try {
+            const res = await fetch(`/Admin/GenerateSerials?productId=${encodeURIComponent(prodId)}&quantity=${qty}`);
+            const data = await res.json();
+            if (data.success && Array.isArray(data.serials)) {
+                document.getElementById('restock-serials').value = data.serials.join('\n');
+                return;
+            }
+        } catch (e) { }
+    }
+
+    async function submitRestock() {
+        const prodId = document.getElementById('restock-product-id').value;
+        const qty = parseInt(document.getElementById('restock-quantity').value) || 0;
+        const serialsText = document.getElementById('restock-serials').value.trim();
+
+        if (qty <= 0) {
+            alert("Số lượng nhập kho phải lớn hơn 0!");
+            return;
+        }
+
+        try {
+            const res = await fetch('/Admin/Restock', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    productId: prodId,
+                    quantity: qty,
+                    serialNumbersText: serialsText
+                })
+            });
+
+            const data = await res.json();
+            if (data.success) {
+                alert(data.message);
+                closeRestockModal();
+                window.location.reload();
+            } else {
+                alert("Lỗi: " + (data.detail || "Không thể nhập hàng"));
+            }
+        } catch (err) {
+            alert("Lỗi gửi dữ liệu: " + err);
+        }
+    }
+</script>
+}

@@ -1,0 +1,157 @@
+@model PCZoneMVC.Models.Order
+@{
+    ViewData["Title"] = $"Tiến Độ Đơn Hàng #{Model.OrderId}";
+
+    var steps = new[]
+    {
+        new { Key = "PENDING", Label = "Chờ xác nhận" },
+        new { Key = "CONFIRMED", Label = "Đã xác nhận" },
+        new { Key = "ASSEMBLING_AND_TESTING", Label = "Lắp ráp & Test" },
+        new { Key = "QC_PASSED", Label = "KCS Đạt Chuẩn" },
+        new { Key = "PACKAGING", Label = "Đóng gói" },
+        new { Key = "SHIPPING", Label = "Đang giao" },
+        new { Key = "DELIVERED", Label = "Hoàn tất (Kích hoạt BH)" }
+    };
+
+    int currentStepIndex = 0;
+    for (int i = 0; i < steps.Length; i++)
+    {
+        if (steps[i].Key == Model.Status)
+        {
+            currentStepIndex = i;
+            break;
+        }
+    }
+}
+
+<div class="bg-white border border-slate-200 rounded-2xl max-w-4xl mx-auto overflow-hidden shadow-xs space-y-6 p-6">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+        <div>
+            <div class="flex items-center gap-3">
+                <h3 class="text-xl font-bold text-slate-900">Tiến Độ Đơn Hàng #@Model.OrderId</h3>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200">
+                    @PCZoneMVC.Models.OrderStatus.GetLabel(Model.Status)
+                </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Ngày đặt: @Model.CreatedAt | Kỹ thuật viên phụ trách: <strong class="text-slate-800">@(Model.Technician ?? "Đang phân công")</strong></p>
+        </div>
+        <div class="flex items-center gap-2 self-start sm:self-auto">
+            <a asp-action="Invoice" asp-route-id="@Model.OrderId" class="px-3.5 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold transition shadow-xs">
+                Xem / In Hóa Đơn (HĐ)
+            </a>
+            <a asp-action="Index" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition border border-slate-200">
+                Quay lại tra cứu
+            </a>
+        </div>
+    </div>
+
+    <!-- Visual Stepper Progress Bar (Clean Numbered Stepper) -->
+    <div class="rounded-xl p-5 border border-slate-200 bg-slate-50">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-4">Quy trình xử lý đơn hàng tại PCZone:</h4>
+        <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
+            @for (int i = 0; i < steps.Length; i++)
+            {
+                var s = steps[i];
+                bool isDone = i <= currentStepIndex;
+                bool isCurrent = i == currentStepIndex;
+
+                <div class="flex flex-col items-center text-center p-2 rounded-xl border transition @(isCurrent ? "bg-white border-cyan-600 text-cyan-800 shadow-xs" : isDone ? "bg-white border-slate-200 text-slate-800" : "bg-slate-100/60 border-slate-200 text-slate-400 opacity-60")">
+                    <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold mb-1.5 @(isCurrent ? "bg-cyan-600 text-white" : isDone ? "bg-slate-800 text-white" : "bg-slate-200 text-slate-500")">
+                        @(i + 1)
+                    </div>
+                    <span class="text-[11px] font-semibold leading-tight">@s.Label</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Technician Test Notes / QC Certificate -->
+    @if (!string.IsNullOrWhiteSpace(Model.TestNotes))
+    {
+        <div class="rounded-xl p-4 border border-slate-200 bg-slate-50 space-y-2">
+            <div class="text-slate-900 text-xs font-bold uppercase tracking-wider">
+                Biên Bản Kiểm Định & Stress-Test Phần Cứng (KCS Certificate)
+            </div>
+            <p class="text-sm text-slate-800 bg-white p-3 rounded-lg border border-slate-200 font-mono text-xs shadow-xs">
+                @Model.TestNotes
+            </p>
+            <p class="text-[11px] text-slate-500 italic">Kiểm tra bởi: <strong class="text-slate-800">@(Model.Technician ?? "Kỹ thuật viên KCS")</strong></p>
+        </div>
+    }
+
+    <!-- Customer Information -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
+        <div><span class="text-slate-500">Người nhận:</span> <strong class="text-slate-900 block mt-0.5">@Model.CustomerName</strong></div>
+        <div><span class="text-slate-500">Số điện thoại:</span> <strong class="text-slate-900 block mt-0.5">@Model.Phone</strong></div>
+        <div><span class="text-slate-500">Địa chỉ giao hàng:</span> <strong class="text-slate-900 block mt-0.5">@Model.Address</strong></div>
+    </div>
+
+    <!-- Components In Order -->
+    <div class="space-y-3">
+        <h4 class="font-bold text-slate-900 text-sm">
+            Danh Sách Linh Kiện Dàn Máy
+        </h4>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl bg-white">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-600 uppercase border-b border-slate-200 font-semibold">
+                    <tr>
+                        <th class="px-4 py-3">Linh Kiện</th>
+                        <th class="px-4 py-3 text-right">Đơn Giá</th>
+                        <th class="px-4 py-3 text-center">Mã Serial Bảo Hành</th>
+                        <th class="px-4 py-3 text-center">Tình Trạng</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-700">
+                    @foreach (var item in Model.Items)
+                    {
+                        bool hasSerial = !string.IsNullOrWhiteSpace(item.Serial);
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="px-4 py-3.5 font-medium text-slate-900">@item.Name</td>
+                            <td class="px-4 py-3.5 text-right text-slate-900 font-semibold">@item.Price.ToString("N0") ₫</td>
+                            <td class="px-4 py-3.5 text-center font-mono">
+                                @if (hasSerial)
+                                {
+                                    <span class="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-300 text-slate-800 font-bold tracking-wider">
+                                        @item.Serial
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="text-slate-400 italic">Đang chờ Kỹ thuật quét xuất kho</span>
+                                }
+                            </td>
+                            <td class="px-4 py-3.5 text-center">
+                                @if (Model.Status == "DELIVERED")
+                                {
+                                    <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold text-[10px]">
+                                        Đã Kích Hoạt BH
+                                    </span>
+                                }
+                                else if (hasSerial)
+                                {
+                                    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 font-semibold text-[10px]">
+                                        Đã Gán Serial
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[10px]">
+                                        Chờ gán linh kiện
+                                    </span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Total Amount -->
+    <div class="flex items-center justify-between border-t border-slate-100 pt-4">
+        <span class="text-sm font-semibold text-slate-600">Tổng Giá Trị Đơn Hàng:</span>
+        <span class="text-xl font-bold text-slate-900">@Model.TotalAmount.ToString("N0") ₫</span>
+    </div>
+</div>

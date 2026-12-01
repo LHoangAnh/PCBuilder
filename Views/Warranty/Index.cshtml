@@ -1,0 +1,142 @@
+@{
+    ViewData["Title"] = "Tra Cứu Bảo Hành Linh Kiện (Serial Number)";
+    var initialSerial = ViewBag.InitialSerial as string ?? "";
+}
+
+<div class="rounded-2xl p-6 border border-slate-200 max-w-3xl mx-auto space-y-6 bg-white shadow-xs">
+    <div class="text-center space-y-2">
+        <h2 class="text-2xl font-bold text-slate-900">Tra Cứu Bảo Hành Theo Mã Serial Linh Kiện</h2>
+        <p class="text-xs text-slate-500">Mỗi linh kiện xuất kho mang một số Serial độc lập để quản lý thời hạn bảo hành và lịch sử sửa chữa/RMA.</p>
+    </div>
+
+    <!-- Search Input Bar -->
+    <div class="flex items-center gap-2">
+        <div class="relative flex-1">
+            <input id="serial-search-input" type="text" value="@initialSerial" placeholder="Nhập mã Serial (VD: 9JB5728V30192, N9M0CX01928348A, 602-V513-090B2311004581...)" 
+                   class="w-full px-4 py-3 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-cyan-600 uppercase tracking-wider font-mono">
+        </div>
+        <button onclick="executeSerialSearch()" class="px-6 py-3 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-semibold text-sm transition shadow-xs">
+            Tra cứu
+        </button>
+    </div>
+
+    <!-- Quick Samples -->
+    <div class="flex items-center gap-2 text-xs text-slate-500 flex-wrap">
+        <span>Mẫu thử Serial chuẩn hãng:</span>
+        <button onclick="quickSearchSerial('9JB5728V30192')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 font-mono border border-slate-200">9JB5728V30192 (AMD)</button>
+        <button onclick="quickSearchSerial('N9M0CX01928348A')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 font-mono border border-slate-200">N9M0CX01928348A (ASUS)</button>
+        <button onclick="quickSearchSerial('602-V513-090B2311004581')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 font-mono border border-slate-200">602-V513-090B2311004581 (MSI)</button>
+        <button onclick="quickSearchSerial('S6B1NS0W301928K')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 font-mono border border-slate-200">S6B1NS0W301928K (Samsung)</button>
+    </div>
+
+    <!-- Warranty Result Card -->
+    <div id="warranty-result" class="hidden">
+        <!-- Dynamic rendering via JS -->
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const initial = document.getElementById('serial-search-input').value.trim();
+        if (initial) {
+            executeSerialSearch();
+        }
+    });
+
+    function quickSearchSerial(sn) {
+        document.getElementById('serial-search-input').value = sn;
+        executeSerialSearch();
+    }
+
+    async function executeSerialSearch() {
+        const sn = document.getElementById('serial-search-input').value.trim();
+        if (!sn) {
+            alert("Vui lòng nhập mã serial!");
+            return;
+        }
+
+        const resultContainer = document.getElementById('warranty-result');
+        resultContainer.classList.remove('hidden');
+        resultContainer.innerHTML = `<div class="text-center py-6 text-slate-500 text-xs">Đang truy vấn dữ liệu từ máy chủ bảo hành...</div>`;
+
+        try {
+            const res = await fetch(`/Warranty/Lookup?serial=${encodeURIComponent(sn)}`);
+            const data = await res.json();
+
+            if (!data.found) {
+                resultContainer.innerHTML = `
+                    <div class="p-5 rounded-2xl border border-rose-200 bg-rose-50 text-center space-y-2">
+                        <h4 class="font-bold text-slate-900 text-base">Không Tìm Thấy Mã Serial!</h4>
+                        <p class="text-xs text-rose-600">${data.message}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let statusBadge = data.isExpired 
+                ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">Hết Hạn Bảo Hành</span>`
+                : `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Còn Bảo Hành (${data.remainingDays} ngày)</span>`;
+
+            let rmaLogs = "";
+            if (data.rmaHistory && data.rmaHistory.length > 0) {
+                rmaLogs = data.rmaHistory.map(r => `
+                    <div class="p-3 bg-slate-50 rounded-lg text-xs space-y-1 border border-slate-200">
+                        <div class="flex justify-between text-slate-600">
+                            <span>Ngày: <strong>${r.date}</strong></span>
+                            <span class="text-emerald-700 font-semibold">${r.status}</span>
+                        </div>
+                        <p class="text-slate-900"><strong>Hiện tượng lỗi:</strong> ${r.issue}</p>
+                        <p class="text-slate-600"><strong>Xử lý:</strong> ${r.action}</p>
+                    </div>
+                `).join('');
+            } else {
+                rmaLogs = `<p class="text-xs text-slate-400 italic">Linh kiện nguyên bản, chưa từng phát sinh bảo hành hoặc sửa chữa.</p>`;
+            }
+
+            resultContainer.innerHTML = `
+                <div class="p-5 rounded-2xl border border-slate-200 bg-white space-y-4 shadow-xs">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                        <div>
+                            <span class="text-xs text-slate-500 uppercase font-mono">Mã Serial Number:</span>
+                            <h3 class="text-lg font-bold font-mono text-slate-900">${data.serialNumber}</h3>
+                        </div>
+                        ${statusBadge}
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                            <span class="text-slate-500">Tên linh kiện:</span>
+                            <p class="font-bold text-slate-900 text-sm mt-0.5">${data.productName}</p>
+                        </div>
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                            <span class="text-slate-500">Gắn trong đơn hàng:</span>
+                            <p class="font-bold text-slate-900 text-sm mt-0.5">${data.orderId ? `<a href="/Orders/Details/${data.orderId}" class="text-cyan-700 hover:underline">${data.orderId}</a>` : 'Linh kiện trong kho'}</p>
+                        </div>
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                            <span class="text-slate-500">Ngày kích hoạt bảo hành:</span>
+                            <p class="font-bold text-slate-900 mt-0.5">${data.activationDate || 'Chưa xuất bán (Kích hoạt khi giao hàng)'}</p>
+                        </div>
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                            <span class="text-slate-500">Thời hạn hết hạn bảo hành:</span>
+                            <p class="font-bold text-slate-900 mt-0.5">${data.expiryDate || '36 tháng kể từ khi giao'}</p>
+                        </div>
+                    </div>
+
+                    <!-- RMA History -->
+                    <div class="border-t border-slate-100 pt-3 space-y-2">
+                        <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                            Lịch Sử Bảo Hành & RMA
+                        </h4>
+                        <div class="space-y-2">
+                            ${rmaLogs}
+                        </div>
+                    </div>
+                </div>
+            `;
+        } catch (err) {
+            resultContainer.innerHTML = `<div class="text-center py-6 text-rose-500 text-xs">Lỗi kết nối máy chủ: ${err}</div>`;
+        }
+    }
+</script>
+}

@@ -1,0 +1,637 @@
+@{
+    ViewData["Title"] = "Smart PC Builder - Tự Động Lắp Ráp Cấu Hình";
+    var autoAddProduct = ViewBag.AutoAddProduct as PCZoneMVC.Models.Product;
+}
+
+<!-- Hero Banner (Clean, Professional, No distracting badges or subtitles) -->
+<div class="rounded-2xl p-6 border border-slate-200 bg-white flex flex-col md:flex-row items-center justify-between gap-4 mb-6 shadow-xs">
+    <div>
+        <h2 class="text-2xl font-bold text-slate-900">Công Cụ Tự Động Xây Dựng Cấu Hình PC</h2>
+    </div>
+    <div class="flex items-center gap-3">
+        <button onclick="resetBuilder()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-xs transition">
+            Làm mới cấu hình
+        </button>
+    </div>
+</div>
+
+<!-- Two Columns Grid: Component Slots & Live Diagnostics -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    
+    <!-- Left 7 Columns: Hardware Slots Selection -->
+    <div class="lg:col-span-7 space-y-3.5" id="builder-slots">
+        <!-- Rendered dynamically via JS -->
+    </div>
+
+    <!-- Right 5 Columns: Compatibility & Power Diagnostics -->
+    <div class="lg:col-span-5 space-y-5 sticky top-20">
+        
+        <!-- Power & Wattage Meter Card -->
+        <div class="rounded-2xl p-5 border border-slate-200 space-y-4 bg-white shadow-xs">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900">
+                    Công Suất Tiêu Thụ & Nguồn
+                </h3>
+                <span id="power-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                    Cơ sở: 35W
+                </span>
+            </div>
+
+            <!-- Wattage Bar -->
+            <div class="space-y-1.5">
+                <div class="flex justify-between text-xs text-slate-600">
+                    <span>Tổng TDP ước tính: <strong id="val-total-tdp" class="text-cyan-700 font-bold">35W</strong></span>
+                    <span>PSU Khuyến nghị: <strong id="val-rec-psu" class="text-amber-600 font-bold">450W</strong></span>
+                </div>
+                <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden p-0.5 border border-slate-200">
+                    <div id="power-bar" class="h-full bg-cyan-600 rounded-full transition-all duration-500" style="width: 10%;"></div>
+                </div>
+                <p class="text-[11px] text-slate-500 italic">* Bao gồm quạt làm mát, chipset bo mạch chủ, đèn LED và thiết bị ngoại vi.</p>
+            </div>
+        </div>
+
+        <!-- Compatibility Engine Diagnostics Box -->
+        <div class="rounded-2xl p-5 border border-slate-200 space-y-4 bg-white shadow-xs">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900">
+                    Kết Quả Kiểm Tra Tương Thích
+                </h3>
+                <div id="status-tag">
+                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                        Hợp Lệ
+                    </span>
+                </div>
+            </div>
+
+            <div id="diagnostics-alerts" class="space-y-2"></div>
+
+            <div class="border-t border-slate-200 pt-3 space-y-1.5">
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Quy tắc kỹ thuật đã thỏa mãn:</p>
+                <div id="passed-rules-list" class="space-y-1 text-xs text-slate-600">
+                    <p class="text-slate-400 italic">Chọn các linh kiện để hệ thống đối soát ma trận tương thích...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Price Summary & Checkout Action -->
+        <div class="rounded-2xl p-5 border border-slate-200 bg-white space-y-4 shadow-xs">
+            <div class="flex items-center justify-between">
+                <span class="text-sm text-slate-600 font-medium">Tổng chi phí dự tính:</span>
+                <span id="builder-total-price" class="text-2xl font-bold text-slate-900">0 ₫</span>
+            </div>
+            <p class="text-xs text-slate-500">Đơn hàng bao gồm phí kiểm định linh kiện, lắp ráp chuyên nghiệp và cài đặt test stress benchmark miễn phí.</p>
+            <button onclick="openOrderModal()" id="btn-order-pc" class="w-full py-3 rounded-xl font-bold text-sm bg-cyan-600 hover:bg-cyan-700 text-white shadow-xs transition">
+                Đặt Mua & Yêu Cầu Lắp Ráp Cấu Hình Này
+            </button>
+        </div>
+
+    </div>
+</div>
+
+<!-- Modal Component Selection -->
+<div id="modal-select-part" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+        <div class="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+            <div>
+                <h3 id="modal-part-title" class="text-lg font-bold text-slate-900">Chọn Linh Kiện</h3>
+                <p id="modal-part-subtitle" class="text-xs text-cyan-700 font-medium">Đã tự động lọc theo các linh kiện tương thích</p>
+            </div>
+            <button onclick="closePartModal()" class="text-slate-500 hover:text-slate-900 px-2 py-1 rounded text-sm font-bold">
+                ✕
+            </button>
+        </div>
+        <div id="modal-part-list" class="p-4 overflow-y-auto custom-scrollbar space-y-3 flex-1 bg-white"></div>
+    </div>
+</div>
+
+<!-- Modal Order Placement -->
+<div id="modal-order" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-lg p-6 space-y-5 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <h3 class="text-lg font-bold text-slate-900">
+                Xác Nhận Đặt Hàng & Lắp Ráp PC
+            </h3>
+            <button onclick="closeOrderModal()" class="text-slate-500 hover:text-slate-900 px-2 py-1 rounded text-sm font-bold">
+                ✕
+            </button>
+        </div>
+        <div class="space-y-3.5 text-sm">
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Họ tên người nhận *</label>
+                <input id="order-cust-name" type="text" placeholder="Nguyễn Văn A" class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:border-cyan-600">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Số điện thoại *</label>
+                <input id="order-cust-phone" type="text" placeholder="09xxxxxxxx" class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:border-cyan-600">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Địa chỉ giao nhận *</label>
+                <textarea id="order-cust-address" rows="2" placeholder="Số nhà, tên đường, phường/xã, quận/huyện..." class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:border-cyan-600"></textarea>
+            </div>
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
+                <div class="flex justify-between text-xs text-slate-600">
+                    <span>Hình thức:</span>
+                    <span class="text-slate-900 font-semibold">Lắp ráp trọn gói & Test KCS</span>
+                </div>
+                <div class="flex justify-between text-sm font-bold text-slate-900 pt-1 border-t border-slate-200">
+                    <span>Tổng thanh toán:</span>
+                    <span id="order-modal-total" class="text-amber-600 font-bold">0 ₫</span>
+                </div>
+            </div>
+        </div>
+        <div class="flex justify-end gap-3 pt-2">
+            <button onclick="closeOrderModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Hủy</button>
+            <button onclick="submitOrder()" class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-cyan-600 hover:bg-cyan-700 transition">
+                Xác nhận tạo đơn
+            </button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const serverAutoAdd = @Html.Raw(autoAddProduct != null ? System.Text.Json.JsonSerializer.Serialize(autoAddProduct, new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase }) : "null");
+
+    const CATEGORIES = [
+        { key: "CPU", label: "Bộ vi xử lý (CPU)", code: "CPU", filterCat: "CPU" },
+        { key: "MAINBOARD", label: "Bo mạch chủ (Mainboard)", code: "MAIN", filterCat: "MAINBOARD" },
+        { key: "RAM", label: "Bộ nhớ trong (RAM)", code: "RAM", filterCat: "RAM", hasQty: true, qtyKey: "RamQuantity", maxQty: 4, unit: "thanh" },
+        { key: "VGA", label: "Card màn hình (VGA)", code: "VGA", filterCat: "VGA" },
+        { key: "STORAGE", label: "Ổ cứng chính (SSD Boot - Cài Win)", code: "SSD", filterCat: "STORAGE", hasQty: false, qtyKey: "StorageQuantity", maxQty: 1, unit: "ổ" },
+        { key: "STORAGE2", label: "Ổ cứng phụ (SSD/HDD lưu trữ mở rộng)", code: "EXT", filterCat: "STORAGE", hasQty: true, qtyKey: "Storage2Quantity", maxQty: 4, unit: "ổ", isOptional: true },
+        { key: "PSU", label: "Nguồn máy tính (PSU)", code: "PSU", filterCat: "PSU" },
+        { key: "CASE", label: "Vỏ máy tính (Case)", code: "CASE", filterCat: "CASE" }
+    ];
+
+    let currentBuild = {
+        CPU: null,
+        MAINBOARD: null,
+        RAM: null,
+        RamQuantity: 1,
+        VGA: null,
+        STORAGE: null,
+        StorageQuantity: 1,
+        STORAGE2: null,
+        Storage2Quantity: 1,
+        PSU: null,
+        CASE: null
+    };
+
+    let activeCategoryForModal = null;
+    let cachedModalProducts = [];
+
+    document.addEventListener('DOMContentLoaded', () => {
+        try {
+            const saved = localStorage.getItem('pczone_current_build');
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                if (parsed) Object.assign(currentBuild, parsed);
+            }
+        } catch (e) { }
+
+        if (serverAutoAdd) {
+            applyDirectPart(serverAutoAdd);
+        } else {
+            try {
+                const pending = localStorage.getItem('pczone_add_part');
+                if (pending) {
+                    localStorage.removeItem('pczone_add_part');
+                    const obj = JSON.parse(pending);
+                    fetch(`/Builder/FilterCompatible`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ category: obj.category, currentParts: currentBuild })
+                    }).then(r => r.json()).then(list => {
+                        const target = list.find(p => p.id === obj.id);
+                        if (target) {
+                            applyDirectPart(target);
+                        }
+                    });
+                }
+            } catch (e) { }
+        }
+
+        renderBuilderSlots();
+        runDiagnostics();
+    });
+
+    function applyDirectPart(item) {
+        if (!item) return;
+        let slot = item.category;
+        if (slot === "STORAGE") {
+            if (!currentBuild.STORAGE) slot = "STORAGE";
+            else slot = "STORAGE2";
+        }
+        currentBuild[slot] = item;
+        saveBuildState();
+        renderBuilderSlots();
+        runDiagnostics();
+    }
+
+    function saveBuildState() {
+        try {
+            localStorage.setItem('pczone_current_build', JSON.stringify(currentBuild));
+        } catch (e) { }
+    }
+
+    function changeQty(qtyKey, delta) {
+        if (!currentBuild[qtyKey]) currentBuild[qtyKey] = 1;
+        const newQty = currentBuild[qtyKey] + delta;
+        if (newQty < 1 || newQty > 4) return;
+
+        if (qtyKey === 'RamQuantity' && currentBuild.MAINBOARD && currentBuild.MAINBOARD.specs.ramSlots > 0) {
+            if (newQty > currentBuild.MAINBOARD.specs.ramSlots) {
+                alert(`Bo mạch chủ ${currentBuild.MAINBOARD.name} chỉ có ${currentBuild.MAINBOARD.specs.ramSlots} khe cắm RAM!`);
+                return;
+            }
+        }
+
+        currentBuild[qtyKey] = newQty;
+        saveBuildState();
+        renderBuilderSlots();
+        runDiagnostics();
+    }
+
+    function renderBuilderSlots() {
+        const container = document.getElementById('builder-slots');
+        container.innerHTML = '';
+
+        CATEGORIES.forEach(cat => {
+            const selected = currentBuild[cat.key];
+            const card = document.createElement('div');
+            card.className = "rounded-xl p-4 border border-slate-200 hover:border-slate-400 transition flex items-center justify-between gap-4 bg-white shadow-xs";
+
+            if (!selected) {
+                card.innerHTML = `
+                    <div class="flex items-center space-x-3.5">
+                        <div class="w-11 h-11 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 font-bold text-xs tracking-wider">
+                            ${cat.code}
+                        </div>
+                        <div>
+                            <span class="text-xs uppercase font-bold text-slate-500 tracking-wider">${cat.label}</span>
+                            <p class="text-sm text-slate-400 italic">${cat.isOptional ? "Tùy chọn mở rộng thêm ổ đĩa" : "Chưa chọn linh kiện"}</p>
+                        </div>
+                    </div>
+                    <button onclick="openPartModal('${cat.key}')" class="px-4 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold transition">
+                        + Chọn linh kiện
+                    </button>
+                `;
+            } else {
+                let specsText = "";
+                if (cat.key === "CPU") specsText = `Socket: ${selected.specs.socket} | ${selected.specs.cores}C/${selected.specs.threads}T | TDP: ${selected.specs.tdpWatt}W`;
+                if (cat.key === "MAINBOARD") specsText = `Socket: ${selected.specs.socket} | RAM: ${selected.specs.ramType} (${selected.specs.ramSlots} khe) | Chuẩn: ${selected.specs.formFactor}`;
+                if (cat.key === "RAM") specsText = `Chuẩn: ${selected.specs.ramType} | ${selected.specs.capacityGb}GB | Bus: ${selected.specs.speedMhz}MHz`;
+                if (cat.key === "VGA") specsText = `VRAM: ${selected.specs.vramGb}GB | Chiều dài: ${selected.specs.lengthMm}mm | TDP: ${selected.specs.tdpWatt}W`;
+                if (cat.key === "PSU") specsText = `Công suất: ${selected.specs.wattage}W | Chuẩn: ${selected.specs.efficiency}`;
+                if (cat.key === "CASE") specsText = `Hỗ trợ: ${(selected.specs.supportedMotherboards || []).join(', ')} | GPU max: ${selected.specs.maxGpuLengthMm}mm`;
+                if (cat.key === "STORAGE") specsText = `Ổ đĩa chính cài Windows • ${selected.specs.capacity} • Tốc độ: ${selected.specs.readSpeed}`;
+                if (cat.key === "STORAGE2") specsText = `Ổ đĩa mở rộng • ${selected.specs.capacity} • Tốc độ: ${selected.specs.readSpeed}`;
+
+                const qty = cat.hasQty ? (currentBuild[cat.qtyKey] || 1) : 1;
+                const lineTotal = Number(selected.price) * qty;
+
+                let dualBadge = "";
+                if (cat.key === "RAM") {
+                    if (qty === 2) dualBadge = `<span class="px-2 py-0.5 rounded text-[10px] bg-slate-100 text-slate-700 border border-slate-200 font-semibold ml-2">Dual Channel (Kênh đôi)</span>`;
+                    else if (qty === 4) dualBadge = `<span class="px-2 py-0.5 rounded text-[10px] bg-slate-100 text-slate-700 border border-slate-200 font-semibold ml-2">Quad-Stick (4 thanh)</span>`;
+                }
+
+                card.innerHTML = `
+                    <div class="flex items-center space-x-3.5 flex-1 min-w-0">
+                        <div class="w-12 h-12 rounded-lg bg-slate-50 border border-slate-200 overflow-hidden flex-shrink-0 flex items-center justify-center p-1">
+                            <img src="${selected.imageUrl}" alt="${selected.name}" class="w-full h-full object-contain">
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center flex-wrap gap-1">
+                                <span class="text-[10px] uppercase font-bold text-slate-500 tracking-wider">${cat.label}</span>
+                                ${dualBadge}
+                            </div>
+                            <h4 class="text-sm font-bold text-slate-900 truncate">${selected.name}</h4>
+                            <p class="text-xs text-slate-500 truncate">${specsText}</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center space-x-3 flex-shrink-0">
+                        ${cat.hasQty ? `
+                            <div class="flex items-center gap-1.5 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200">
+                                <span class="text-[11px] text-slate-500 mr-0.5">SL:</span>
+                                <button onclick="changeQty('${cat.qtyKey}', -1)" class="w-5 h-5 rounded bg-white hover:bg-slate-200 text-slate-700 border border-slate-200 flex items-center justify-center text-xs font-bold transition">-</button>
+                                <span class="text-xs font-bold text-slate-900 px-1 min-w-[18px] text-center">${qty}</span>
+                                <button onclick="changeQty('${cat.qtyKey}', 1)" class="w-5 h-5 rounded bg-white hover:bg-slate-200 text-slate-700 border border-slate-200 flex items-center justify-center text-xs font-bold transition">+</button>
+                            </div>
+                        ` : ''}
+
+                        <div class="text-right min-w-[90px]">
+                            <span class="text-sm font-bold text-slate-900 block">${lineTotal.toLocaleString()} ₫</span>
+                            ${cat.hasQty && qty > 1 ? `<span class="text-[10px] text-slate-500 block">(${Number(selected.price).toLocaleString()} ₫ x ${qty})</span>` : ''}
+                        </div>
+
+                        <button onclick="openPartModal('${cat.key}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition" title="Đổi món khác">
+                            Đổi
+                        </button>
+                        <button onclick="removePart('${cat.key}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition" title="Xóa">
+                            Xóa
+                        </button>
+                    </div>
+                `;
+            }
+
+            container.appendChild(card);
+        });
+
+        let total = 0;
+        CATEGORIES.forEach(cat => {
+            const p = currentBuild[cat.key];
+            if (p) {
+                const qty = cat.hasQty ? (currentBuild[cat.qtyKey] || 1) : 1;
+                total += Number(p.price) * qty;
+            }
+        });
+        document.getElementById('builder-total-price').innerText = total.toLocaleString() + " ₫";
+    }
+
+    async function openPartModal(slotKey) {
+        activeCategoryForModal = slotKey;
+        const modal = document.getElementById('modal-select-part');
+        const title = document.getElementById('modal-part-title');
+        const subtitle = document.getElementById('modal-part-subtitle');
+        const list = document.getElementById('modal-part-list');
+
+        const catMeta = CATEGORIES.find(c => c.key === slotKey);
+        const filterCat = catMeta ? (catMeta.filterCat || catMeta.key) : slotKey;
+
+        title.innerText = `Chọn ${catMeta ? catMeta.label : slotKey}`;
+        list.innerHTML = `<div class="text-center py-6 text-slate-500 text-xs">Hệ thống đang kiểm tra tương thích & lọc linh kiện...</div>`;
+        modal.classList.remove('hidden');
+
+        try {
+            const res = await fetch('/Builder/FilterCompatible', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ category: filterCat, currentParts: currentBuild })
+            });
+            cachedModalProducts = await res.json();
+
+            if (cachedModalProducts.length === 0) {
+                list.innerHTML = `
+                    <div class="text-center py-8 rounded-xl p-6 border border-slate-200 bg-slate-50">
+                        <p class="text-slate-800 font-semibold text-sm">Không tìm thấy linh kiện tương thích!</p>
+                        <p class="text-xs text-slate-500 mt-1">Các linh kiện bạn đã chọn trước đó không có mẫu phù hợp trong kho.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            subtitle.innerText = `Tìm thấy ${cachedModalProducts.length} linh kiện tương thích 100% với cấu hình hiện tại`;
+            list.innerHTML = '';
+
+            cachedModalProducts.forEach(item => {
+                const row = document.createElement('div');
+                row.className = "p-3.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-between gap-4 transition";
+
+                let details = "";
+                if (item.category === "CPU") details = `Socket ${item.specs.socket} • ${item.specs.cores}C/${item.specs.threads}T • TDP ${item.specs.tdpWatt}W`;
+                if (item.category === "MAINBOARD") details = `Socket ${item.specs.socket} • RAM ${item.specs.ramType} (${item.specs.ramSlots} khe) • Form ${item.specs.formFactor}`;
+                if (item.category === "RAM") details = `Chuẩn ${item.specs.ramType} • ${item.specs.capacityGb}GB • Bus ${item.specs.speedMhz}MHz`;
+                if (item.category === "VGA") details = `VRAM ${item.specs.vramGb}GB • Dài ${item.specs.lengthMm}mm • TDP ${item.specs.tdpWatt}W`;
+                if (item.category === "PSU") details = `Công suất ${item.specs.wattage}W • Hiệu suất ${item.specs.efficiency}`;
+                if (item.category === "CASE") details = `Hỗ trợ ${(item.specs.supportedMotherboards || []).join(', ')} • Chiều dài VGA max: ${item.specs.maxGpuLengthMm}mm`;
+                if (item.category === "STORAGE") details = `${item.specs.capacity} • Tốc độ: ${item.specs.readSpeed}`;
+
+                row.innerHTML = `
+                    <div class="flex items-center space-x-3.5 min-w-0">
+                        <div class="w-14 h-14 rounded-xl bg-white border border-slate-200 overflow-hidden flex-shrink-0 flex items-center justify-center p-1">
+                            <img src="${item.imageUrl}" alt="${item.name}" class="w-full h-full object-contain">
+                        </div>
+                        <div class="min-w-0">
+                            <h4 class="text-sm font-bold text-slate-900 truncate">${item.name}</h4>
+                            <p class="text-xs text-slate-500">${details}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-3 flex-shrink-0">
+                        <span class="text-sm font-bold text-slate-900">${Number(item.price).toLocaleString()} ₫</span>
+                        <button onclick="selectPartItem('${item.id}')" class="px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-semibold text-xs transition">
+                            Chọn
+                        </button>
+                    </div>
+                `;
+                list.appendChild(row);
+            });
+
+        } catch (err) {
+            list.innerHTML = `<div class="text-center py-6 text-rose-600 text-xs">Lỗi kiểm tra tương thích: ${err}</div>`;
+        }
+    }
+
+    function closePartModal() {
+        document.getElementById('modal-select-part').classList.add('hidden');
+    }
+
+    function selectPartItem(productId) {
+        const item = cachedModalProducts.find(p => p.id === productId);
+        if (item) {
+            currentBuild[activeCategoryForModal] = item;
+            const catMeta = CATEGORIES.find(c => c.key === activeCategoryForModal);
+            if (catMeta && catMeta.hasQty && !currentBuild[catMeta.qtyKey]) {
+                currentBuild[catMeta.qtyKey] = 1;
+            }
+            saveBuildState();
+            closePartModal();
+            renderBuilderSlots();
+            runDiagnostics();
+        }
+    }
+
+    function removePart(categoryKey) {
+        currentBuild[categoryKey] = null;
+        saveBuildState();
+        renderBuilderSlots();
+        runDiagnostics();
+    }
+
+    function resetBuilder() {
+        CATEGORIES.forEach(c => currentBuild[c.key] = null);
+        currentBuild.RamQuantity = 1;
+        currentBuild.StorageQuantity = 1;
+        currentBuild.Storage2Quantity = 1;
+        saveBuildState();
+        renderBuilderSlots();
+        runDiagnostics();
+    }
+
+    async function runDiagnostics() {
+        try {
+            const res = await fetch('/Builder/ValidateBuild', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(currentBuild)
+            });
+            const diag = await res.json();
+
+            const powerBar = document.getElementById('power-bar');
+            const powerBadge = document.getElementById('power-badge');
+            const statusTag = document.getElementById('status-tag');
+            const alertsContainer = document.getElementById('diagnostics-alerts');
+            const passedList = document.getElementById('passed-rules-list');
+
+            const psu = currentBuild["PSU"];
+            const tdp = Math.max(35, diag.totalTdpWatt || 35);
+            const recPsu = Math.max(450, diag.recommendedPsuWatt || 450);
+
+            document.getElementById('val-total-tdp').innerText = `${tdp}W`;
+            document.getElementById('val-rec-psu').innerText = `${recPsu}W`;
+
+            if (psu) {
+                const ratio = Math.min(100, Math.round((tdp / psu.specs.wattage) * 100));
+                powerBar.style.width = `${ratio}%`;
+                if (psu.specs.wattage < tdp) {
+                    powerBar.className = "h-full bg-rose-600 rounded-full transition-all duration-500";
+                    powerBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200";
+                    powerBadge.innerText = "Quá tải nguồn";
+                } else if (psu.specs.wattage < recPsu) {
+                    powerBar.className = "h-full bg-amber-600 rounded-full transition-all duration-500";
+                    powerBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200";
+                    powerBadge.innerText = "Sát tải nguồn";
+                } else {
+                    powerBar.className = "h-full bg-emerald-600 rounded-full transition-all duration-500";
+                    powerBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200";
+                    powerBadge.innerText = `Nguồn đạt chuẩn: ${psu.specs.wattage}W`;
+                }
+            } else {
+                powerBar.style.width = "10%";
+                powerBar.className = "h-full bg-cyan-600 rounded-full transition-all duration-500";
+                powerBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200";
+                powerBadge.innerText = "Chưa chọn PSU";
+            }
+
+            if (diag.isCompatible) {
+                statusTag.innerHTML = `
+                    <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Hợp Lệ 100%
+                    </span>
+                `;
+            } else {
+                statusTag.innerHTML = `
+                    <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                        Xung Đột Phần Cứng
+                    </span>
+                `;
+            }
+
+            alertsContainer.innerHTML = '';
+            diag.errors.forEach(err => {
+                const alert = document.createElement('div');
+                alert.className = "p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs";
+                alert.innerHTML = `<strong>Lỗi quy tắc:</strong> ${err}`;
+                alertsContainer.appendChild(alert);
+            });
+
+            diag.warnings.forEach(warn => {
+                const alert = document.createElement('div');
+                alert.className = "p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-xs";
+                alert.innerHTML = `<strong>Lưu ý:</strong> ${warn}`;
+                alertsContainer.appendChild(alert);
+            });
+
+            if (diag.passedRules.length === 0) {
+                passedList.innerHTML = `<p class="text-slate-400 italic">Chọn các linh kiện để hệ thống đối soát ma trận tương thích...</p>`;
+            } else {
+                passedList.innerHTML = '';
+                diag.passedRules.forEach(rule => {
+                    const item = document.createElement('div');
+                    item.className = "text-slate-700 text-xs";
+                    item.innerHTML = `• ${rule}`;
+                    passedList.appendChild(item);
+                });
+            }
+
+        } catch (err) {
+            console.error("Diagnostics error", err);
+        }
+    }
+
+    function openOrderModal() {
+        let total = 0;
+        let itemCount = 0;
+        CATEGORIES.forEach(cat => {
+            const p = currentBuild[cat.key];
+            if (p) {
+                const qty = cat.hasQty ? (currentBuild[cat.qtyKey] || 1) : 1;
+                total += Number(p.price) * qty;
+                itemCount += qty;
+            }
+        });
+
+        if (itemCount === 0) {
+            alert("Vui lòng chọn ít nhất 1 linh kiện trước khi đặt hàng!");
+            return;
+        }
+
+        document.getElementById('order-modal-total').innerText = total.toLocaleString() + " ₫";
+        document.getElementById('modal-order').classList.remove('hidden');
+    }
+
+    function closeOrderModal() {
+        document.getElementById('modal-order').classList.add('hidden');
+    }
+
+    async function submitOrder() {
+        const name = document.getElementById('order-cust-name').value.trim();
+        const phone = document.getElementById('order-cust-phone').value.trim();
+        const address = document.getElementById('order-cust-address').value.trim();
+
+        if (!name || !phone || !address) {
+            alert("Vui lòng nhập đầy đủ họ tên, số điện thoại và địa chỉ nhận hàng!");
+            return;
+        }
+
+        const items = [];
+        let total = 0;
+
+        CATEGORIES.forEach(cat => {
+            const p = currentBuild[cat.key];
+            if (p) {
+                const qty = cat.hasQty ? (currentBuild[cat.qtyKey] || 1) : 1;
+                for (let i = 1; i <= qty; i++) {
+                    let label = p.name;
+                    if (qty > 1) {
+                        label += ` (${cat.unit ? cat.unit.charAt(0).toUpperCase() + cat.unit.slice(1) : 'Món'} ${i})`;
+                    }
+                    items.push({
+                        productId: p.id,
+                        name: label,
+                        price: Number(p.price)
+                    });
+                    total += Number(p.price);
+                }
+            }
+        });
+
+        try {
+            const res = await fetch('/Builder/CreateOrder', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    customerName: name,
+                    phone: phone,
+                    address: address,
+                    isCustomBuild: true,
+                    items: items,
+                    totalAmount: total
+                })
+            });
+            const result = await res.json();
+            if (result.success) {
+                alert(`Đặt hàng thành công! Mã đơn của bạn là: ${result.order.orderId}\nĐơn hàng đã được lưu trữ vĩnh viễn và chuyển sang phân hệ Kỹ thuật để tiến hành kiểm định & lắp ráp.`);
+                closeOrderModal();
+                localStorage.removeItem('pczone_current_build');
+                window.location.href = `/Orders/Details/${result.order.orderId}`;
+            } else {
+                alert("Lỗi: " + (result.detail || "Không thể tạo đơn"));
+            }
+        } catch (err) {
+            alert("Lỗi khi tạo đơn: " + err);
+        }
+    }
+</script>
+}

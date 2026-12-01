@@ -1,0 +1,12 @@
+@model ErrorViewModel
+@{
+    ViewData["Title"] = "Lỗi hệ thống";
+}
+
+<div class="max-w-xl mx-auto bg-white border border-slate-200 rounded-2xl p-6 text-center space-y-3">
+    <h1 class="text-xl font-bold text-rose-600">Đã xảy ra lỗi xử lý yêu cầu</h1>
+    @if (Model.ShowRequestId)
+    {
+        <p class="text-xs text-slate-500 font-mono">Request ID: @Model.RequestId</p>
+    }
+</div>
